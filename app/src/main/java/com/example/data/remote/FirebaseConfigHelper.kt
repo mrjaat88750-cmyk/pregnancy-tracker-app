@@ -31,29 +31,22 @@ object FirebaseConfigHelper {
     }
 
     fun getWebClientId(context: Context): String? =
-        runCatching { context.applicationContext.getString(R.string.default_web_client_id) }.getOrNull()
+        readStringResource(context, "default_web_client_id")
 
     fun getGoogleAppId(context: Context): String? =
-        runCatching { context.applicationContext.getString(R.string.google_app_id) }.getOrNull()
+        readStringResource(context, "google_app_id")
 
     fun getGoogleApiKey(context: Context): String? =
-        runCatching { context.applicationContext.getString(R.string.google_api_key) }.getOrNull()
+        readStringResource(context, "google_api_key")
 
     fun readStringResource(context: Context, name: String): String? {
         val appContext = context.applicationContext
-        val directId = when (name) {
-            "default_web_client_id" -> R.string.default_web_client_id
-            "google_app_id" -> R.string.google_app_id
-            "google_api_key" -> R.string.google_api_key
-            "firestore_database_id" -> R.string.firestore_database_id
-            "project_id" -> R.string.project_id
-            "gcm_defaultSenderId" -> R.string.gcm_defaultSenderId
-            "google_storage_bucket" -> R.string.google_storage_bucket
-            "firebase_database_url" -> R.string.firebase_database_url
-            else -> appContext.resources.getIdentifier(name, "string", appContext.packageName)
-        }
-        if (directId == 0) return null
-        return runCatching { appContext.getString(directId) }.getOrNull()
+        val resId = appContext.resources.getIdentifier(name, "string", appContext.packageName)
+            .takeIf { it != 0 }
+            ?: appContext.resources.getIdentifier(name, "string", "com.example").takeIf { it != 0 }
+            ?: runCatching { R.string::class.java.getField(name).getInt(null) }.getOrDefault(0)
+        if (resId == 0) return null
+        return runCatching { appContext.getString(resId) }.getOrNull()
     }
 
     fun ensureInitialized(context: Context): Boolean {
