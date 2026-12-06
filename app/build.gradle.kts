@@ -71,6 +71,8 @@ android {
           "robolectric.dependency.repo.url",
           "https://maven-central.storage-download.googleapis.com/maven2"
         )
+        it.systemProperty("robolectric.dependency.repo.id", "mavenCentral")
+        it.jvmArgs("--add-opens=java.base/jdk.internal.access=ALL-UNNAMED")
       }
     }
   }
@@ -148,4 +150,10 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
   // "ksp"(libs.androidx.room.compiler)
   // "ksp"(libs.moshi.kotlin.codegen)
+}
+
+tasks.withType<Test>().configureEach {
+  javaLauncher.set(
+    javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }
+  )
 }
