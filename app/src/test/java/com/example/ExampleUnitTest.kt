@@ -71,4 +71,17 @@ class ExampleUnitTest {
         assertEquals(TrustLevel.TRUSTED, TrustLevel.fromScore(80))
         assertEquals(TrustLevel.GUARDIAN, TrustLevel.fromScore(95))
     }
+
+    @Test
+    fun `firebase config helper detects missing and placeholder values`() {
+        assertTrue(com.example.data.remote.FirebaseConfigHelper.isPlaceholderValue(null))
+        assertTrue(com.example.data.remote.FirebaseConfigHelper.isPlaceholderValue(""))
+        assertTrue(com.example.data.remote.FirebaseConfigHelper.isPlaceholderValue("remixed-project-id"))
+        assertTrue(com.example.data.remote.FirebaseConfigHelper.isPlaceholderValue("YOUR_WEB_CLIENT_ID"))
+        assertFalse(
+            com.example.data.remote.FirebaseConfigHelper.isPlaceholderValue(
+                "224260998877-9lvnqbqp630n0o8bhb02v0lu5uskert8.apps.googleusercontent.com"
+            )
+        )
+    }
 }

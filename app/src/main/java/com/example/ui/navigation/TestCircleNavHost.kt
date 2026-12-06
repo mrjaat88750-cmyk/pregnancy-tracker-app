@@ -49,6 +49,7 @@ import com.example.data.local.UserPreferences
 import com.example.data.model.NotificationType
 import com.example.data.model.ReportTargetType
 import com.example.data.model.UserAccount
+import com.example.data.remote.FirebaseConfigHelper
 import com.example.data.repository.AppRepository
 import com.example.data.repository.CommunityRepository
 import com.example.data.repository.PackRepository
@@ -61,6 +62,7 @@ import com.example.ui.components.TestCircleNavRail
 import com.example.ui.screens.apps.AddEditAppScreen
 import com.example.ui.screens.apps.MyAppsScreen
 import com.example.ui.screens.auth.AuthScreen
+import com.example.ui.screens.auth.FirebaseSetupRequiredScreen
 import com.example.ui.screens.auth.OnboardingScreen
 import com.example.ui.screens.auth.ProfileSetupScreen
 import com.example.ui.screens.auth.SplashScreen
@@ -115,13 +117,28 @@ fun TestCircleAppRoot() {
         ThemeMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
     }
 
-    var currentUser by remember { mutableStateOf<FirebaseUser?>(Firebase.auth.currentUser) }
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
+    var configRefreshTick by remember { mutableStateOf(0) }
+    val firebaseStatus = remember(appContext, configRefreshTick) {
+        FirebaseConfigHelper.inspect(appContext)
+    }
+
+    var currentUser by remember(firebaseStatus.isConfigured) {
+        mutableStateOf<FirebaseUser?>(
+            if (firebaseStatus.isConfigured) runCatching { Firebase.auth.currentUser }.getOrNull()
+            else null
+        )
+    }
+    DisposableEffect(firebaseStatus.isConfigured) {
+        if (!firebaseStatus.isConfigured) {
+            onDispose { }
+        } else {
+            val auth = Firebase.auth
+            val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+                currentUser = firebaseAuth.currentUser
+            }
+            auth.addAuthStateListener(listener)
+            onDispose { auth.removeAuthStateListener(listener) }
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
     var showSplash by rememberSaveable { mutableStateOf(true) }
@@ -130,6 +147,13 @@ fun TestCircleAppRoot() {
         when {
             showSplash -> {
                 SplashScreen(onSplashFinished = { showSplash = false })
+            }
+
+            !firebaseStatus.isConfigured -> {
+                FirebaseSetupRequiredScreen(
+                    missingItems = firebaseStatus.missingItems,
+                    onRetryCheck = { configRefreshTick++ }
+                )
             }
 
             !preferences.onboardingCompleted -> {
@@ -191,8 +215,7 @@ private fun AuthenticatedAppTree(
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
     val db = remember(appContext) {
-        val dbId = appContext.getString(R.string.firestore_database_id)
-        FirebaseFirestore.getInstance(dbId)
+        FirebaseConfigHelper.getFirestore(appContext)
     }
     val userRepository = remember(db) { UserRepository(db) }
     val appRepository = remember(db) { AppRepository(db) }
@@ -538,7 +561,7 @@ private fun MainAuthenticatedScaffold(
                         val packVm: PackDetailViewModel = viewModel(
                             key = "${uid}_pack_$packId",
                             factory = viewModelFactory {
-                                initializer { PackDetailViewModel(packId, uid, packRepository, appRepository) }
+                                initializer { PackDetailViewModel(packId, uid, packRepository) }
                             }
                         )
                         val packState by packVm.pack.collectAsStateWithLifecycle()
@@ -575,7 +598,7 @@ private fun MainAuthenticatedScaffold(
                         val packVm: PackDetailViewModel = viewModel(
                             key = "${uid}_pack_$packId",
                             factory = viewModelFactory {
-                                initializer { PackDetailViewModel(packId, uid, packRepository, appRepository) }
+                                initializer { PackDetailViewModel(packId, uid, packRepository) }
                             }
                         )
                         val packState by packVm.pack.collectAsStateWithLifecycle()
@@ -658,7 +681,7 @@ private fun MainAuthenticatedScaffold(
                         val packVm: PackDetailViewModel = viewModel(
                             key = "${uid}_pack_$packId",
                             factory = viewModelFactory {
-                                initializer { PackDetailViewModel(packId, uid, packRepository, appRepository) }
+                                initializer { PackDetailViewModel(packId, uid, packRepository) }
                             }
                         )
                         val chatRoomState by chatVm.chatRoom.collectAsStateWithLifecycle()

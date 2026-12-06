@@ -37,8 +37,7 @@ class AppDetailViewModel(
 class PackDetailViewModel(
     private val packId: String,
     private val currentUserId: String,
-    private val packRepository: PackRepository,
-    private val appRepository: AppRepository
+    private val packRepository: PackRepository
 ) : ViewModel() {
     val pack: StateFlow<UiState<TestingPack?>> =
         packRepository.observePack(packId)
@@ -82,16 +81,6 @@ class PackDetailViewModel(
         bugsEncountered = bugsEncountered,
         suggestions = suggestions
     )
-
-    suspend fun loadAppOwnerId(appId: String): String {
-        var owner = ""
-        return try {
-            appRepository.observeApp(appId)
-            owner
-        } catch (_: Exception) {
-            ""
-        }
-    }
 }
 
 class ChatViewModel(

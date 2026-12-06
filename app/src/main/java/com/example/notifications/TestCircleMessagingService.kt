@@ -14,7 +14,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.data.remote.FirebaseConfigHelper
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -97,7 +99,8 @@ object NotificationHelper {
     }
 
     suspend fun syncFcmTokenSafely(context: Context, db: FirebaseFirestore) {
-        val uid = Firebase.auth.currentUser?.uid ?: return
+        if (FirebaseApp.getApps(context.applicationContext).isEmpty()) return
+        val uid = runCatching { Firebase.auth.currentUser?.uid }.getOrNull() ?: return
         try {
             val token = FirebaseMessaging.getInstance().token.await()
             if (token.isNotBlank()) {
@@ -121,9 +124,9 @@ class TestCircleMessagingService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        val uid = Firebase.auth.currentUser?.uid ?: return
-        val dbId = getString(R.string.firestore_database_id)
-        val db = FirebaseFirestore.getInstance(dbId)
+        if (!FirebaseConfigHelper.inspect(applicationContext).isConfigured) return
+        val uid = runCatching { Firebase.auth.currentUser?.uid }.getOrNull() ?: return
+        val db = runCatching { FirebaseConfigHelper.getFirestore(applicationContext) }.getOrNull() ?: return
         db.collection("users").document(uid)
             .update(
                 mapOf(

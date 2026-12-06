@@ -3,6 +3,7 @@ package com.example.ui.screens.profile
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -473,7 +474,10 @@ fun SettingsScreen(
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("Appearance", style = MaterialTheme.typography.titleMedium)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         ThemeMode.entries.forEach { mode ->
                             FilterChip(
                                 selected = preferences.themeMode == mode,
@@ -495,7 +499,10 @@ fun SettingsScreen(
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("Language Preference", style = MaterialTheme.typography.titleMedium)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         listOf("en" to "English", "es" to "Español", "hi" to "हिन्दी", "de" to "Deutsch").forEach { (code, label) ->
                             FilterChip(
                                 selected = preferences.languageCode == code,
@@ -515,6 +522,8 @@ fun SettingsScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Notification Preferences", style = MaterialTheme.typography.titleMedium)
+                    NotificationSwitchRow("Enable Community Notifications", preferences.notifyMaster) { onNotificationToggle("master", it) }
+                    HorizontalDivider()
                     NotificationSwitchRow("New Pack Available", preferences.notifyNewPacks) { onNotificationToggle("new_packs", it) }
                     NotificationSwitchRow("Pack Membership Updates", preferences.notifyMembership) { onNotificationToggle("membership", it) }
                     NotificationSwitchRow("Pack Starting Reminder", preferences.notifyPackStarting) { onNotificationToggle("starting", it) }

@@ -23,6 +23,7 @@ data class UserPreferences(
     val onboardingCompleted: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val languageCode: String = "en",
+    val notifyMaster: Boolean = true,
     val notifyNewPacks: Boolean = true,
     val notifyMembership: Boolean = true,
     val notifyPackStarting: Boolean = true,
@@ -40,6 +41,7 @@ class PreferencesManager(private val context: Context) {
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val LANGUAGE_CODE = stringPreferencesKey("language_code")
+        val NOTIFY_MASTER = booleanPreferencesKey("notify_master")
         val NOTIFY_NEW_PACKS = booleanPreferencesKey("notify_new_packs")
         val NOTIFY_MEMBERSHIP = booleanPreferencesKey("notify_membership")
         val NOTIFY_PACK_STARTING = booleanPreferencesKey("notify_pack_starting")
@@ -58,6 +60,7 @@ class PreferencesManager(private val context: Context) {
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             themeMode = theme,
             languageCode = prefs[Keys.LANGUAGE_CODE] ?: "en",
+            notifyMaster = prefs[Keys.NOTIFY_MASTER] ?: true,
             notifyNewPacks = prefs[Keys.NOTIFY_NEW_PACKS] ?: true,
             notifyMembership = prefs[Keys.NOTIFY_MEMBERSHIP] ?: true,
             notifyPackStarting = prefs[Keys.NOTIFY_PACK_STARTING] ?: true,
@@ -85,6 +88,7 @@ class PreferencesManager(private val context: Context) {
     suspend fun updateNotificationPreference(key: String, enabled: Boolean) {
         context.testCircleDataStore.edit { prefs ->
             when (key) {
+                "master" -> prefs[Keys.NOTIFY_MASTER] = enabled
                 "new_packs" -> prefs[Keys.NOTIFY_NEW_PACKS] = enabled
                 "membership" -> prefs[Keys.NOTIFY_MEMBERSHIP] = enabled
                 "starting" -> prefs[Keys.NOTIFY_PACK_STARTING] = enabled

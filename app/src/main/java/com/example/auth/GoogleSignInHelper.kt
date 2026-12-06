@@ -9,6 +9,7 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.example.R
+import com.example.data.remote.FirebaseConfigHelper
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -32,19 +33,24 @@ object GoogleSignInHelper {
         onUnauthenticated: () -> Unit,
         scope: CoroutineScope
     ) {
-        if (Firebase.auth.currentUser != null) {
+        val configStatus = FirebaseConfigHelper.inspect(context)
+        if (!configStatus.isConfigured) {
+            onUnauthenticated()
+            return
+        }
+        val currentUser = runCatching { Firebase.auth.currentUser }.getOrNull()
+        if (currentUser != null) {
             onAuthSuccess()
             return
         }
-        val clientId = try {
-            context.getString(R.string.default_web_client_id)
-        } catch (_: Exception) {
+        val clientId = FirebaseConfigHelper.readStringResource(context, "default_web_client_id")
+        if (FirebaseConfigHelper.isPlaceholderValue(clientId)) {
             onUnauthenticated()
             return
         }
         val googleIdOption = GetGoogleIdOption.Builder()
             .setFilterByAuthorizedAccounts(true)
-            .setServerClientId(clientId)
+            .setServerClientId(clientId!!)
             .setAutoSelectEnabled(true)
             .build()
         val request = GetCredentialRequest.Builder()
@@ -75,10 +81,17 @@ object GoogleSignInHelper {
         onAuthCancelled: () -> Unit,
         scope: CoroutineScope
     ) {
-        val clientId = try {
-            context.getString(R.string.default_web_client_id)
-        } catch (_: Exception) {
-            onAuthError("Google Sign-In configuration missing: default_web_client_id not found")
+        val configStatus = FirebaseConfigHelper.inspect(context)
+        if (!configStatus.isConfigured) {
+            onAuthError(
+                "Firebase is not configured: ${configStatus.missingItems.joinToString("; ")}. " +
+                    "Add a valid app/google-services.json in your Firebase Console."
+            )
+            return
+        }
+        val clientId = FirebaseConfigHelper.readStringResource(context, "default_web_client_id")
+        if (FirebaseConfigHelper.isPlaceholderValue(clientId)) {
+            onAuthError("Google Sign-In configuration missing: default_web_client_id not found.")
             return
         }
         val activity = context as? Activity
@@ -87,7 +100,7 @@ object GoogleSignInHelper {
             return
         }
 
-        val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
+        val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId!!).build()
         val request = GetCredentialRequest.Builder()
             .addCredentialOption(signInOption)
             .build()
