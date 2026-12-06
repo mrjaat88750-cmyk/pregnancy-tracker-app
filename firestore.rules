@@ -1,0 +1,609 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidServerTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // --- VALIDATION HELPERS ---
+
+    function isValidUserAccount(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 50 &&
+             isValidOptionalString(data, 'email', 160) &&
+             isValidOptionalString(data, 'avatarUrl', 500) &&
+             isValidOptionalString(data, 'bio', 300) &&
+             isValidOptionalString(data, 'fcmToken', 500) &&
+             data.ageConfirmed18Plus is bool && data.ageConfirmed18Plus == true &&
+             data.privacyConsentAccepted is bool && data.privacyConsentAccepted == true &&
+             data.sparksBalance is int && data.sparksBalance >= 0 && data.sparksBalance <= 1000000 &&
+             data.trustScore is int && data.trustScore >= 0 && data.trustScore <= 100 &&
+             data.trustLevel in ['NEWCOMER', 'RELIABLE', 'TRUSTED', 'GUARDIAN'] &&
+             data.packsJoinedCount is int && data.packsJoinedCount >= 0 && data.packsJoinedCount <= 1000 &&
+             data.completedPacksCount is int && data.completedPacksCount >= 0 && data.completedPacksCount <= 1000 &&
+             data.totalCheckInsCount is int && data.totalCheckInsCount >= 0 && data.totalCheckInsCount <= 10000 &&
+             data.notificationsEnabled is bool;
+    }
+
+    function isValidPublicProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 50 &&
+             isValidOptionalString(data, 'avatarUrl', 500) &&
+             isValidOptionalString(data, 'bio', 300) &&
+             data.trustScore is int && data.trustScore >= 0 && data.trustScore <= 100 &&
+             data.trustLevel in ['NEWCOMER', 'RELIABLE', 'TRUSTED', 'GUARDIAN'] &&
+             data.packsJoinedCount is int && data.packsJoinedCount >= 0 && data.packsJoinedCount <= 1000 &&
+             data.completedPacksCount is int && data.completedPacksCount >= 0 && data.completedPacksCount <= 1000;
+    }
+
+    function isValidApp(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.appName is string && data.appName.size() >= 2 && data.appName.size() <= 60 &&
+             data.developerName is string && data.developerName.size() >= 2 && data.developerName.size() <= 60 &&
+             data.packageName is string && data.packageName.size() >= 5 && data.packageName.size() <= 120 &&
+             data.packageName.matches('^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+$') &&
+             data.playStoreUrl is string && data.playStoreUrl.size() >= 25 && data.playStoreUrl.size() <= 300 &&
+             data.playStoreUrl.matches('^https://play\\.google\\.com/store/apps/details\\?id=[a-zA-Z0-9._\\-]+(&.*)?$') &&
+             data.description is string && data.description.size() >= 10 && data.description.size() <= 1000 &&
+             data.category in ['Games', 'Education', 'Tools', 'Productivity', 'Entertainment'] &&
+             data.testingInstructions is string && data.testingInstructions.size() >= 10 && data.testingInstructions.size() <= 1500 &&
+             isValidOptionalString(data, 'testingContact', 120) &&
+             isValidOptionalString(data, 'iconBase64', 150000) &&
+             data.status in ['DRAFT', 'PUBLISHED'] &&
+             data.volunteersCount is int && data.volunteersCount >= 0 && data.volunteersCount <= 10000 &&
+             data.testingActivityCount is int && data.testingActivityCount >= 0 && data.testingActivityCount <= 100000;
+    }
+
+    function isValidTestingPack(data) {
+      return data.creatorId is string && data.creatorId.size() >= 1 && data.creatorId.size() <= 128 &&
+             data.appId is string && isValidId(data.appId) &&
+             data.appName is string && data.appName.size() >= 2 && data.appName.size() <= 60 &&
+             data.appCategory in ['Games', 'Education', 'Tools', 'Productivity', 'Entertainment'] &&
+             data.appPackageName is string && data.appPackageName.size() >= 5 && data.appPackageName.size() <= 120 &&
+             data.playStoreUrl is string && data.playStoreUrl.size() >= 25 && data.playStoreUrl.size() <= 300 &&
+             data.testingInstructions is string && data.testingInstructions.size() >= 10 && data.testingInstructions.size() <= 1500 &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 80 &&
+             data.targetTesters is int && data.targetTesters == 12 &&
+             data.joinedCount is int && data.joinedCount >= 0 && data.joinedCount <= 12 &&
+             data.durationDays is int && data.durationDays == 14 &&
+             data.status in ['WAITING_FOR_MEMBERS', 'READY_TO_START', 'ACTIVE', 'COMPLETED', 'CANCELLED'] &&
+             data.memberUids is list && data.memberUids.size() <= 12 &&
+             (data.memberUids.size() == 0 || data.memberUids[0] is string) &&
+             data.totalCheckIns is int && data.totalCheckIns >= 0 && data.totalCheckIns <= 10000 &&
+             (!('startDate' in data) || data.startDate is timestamp) &&
+             (!('endDate' in data) || data.endDate is timestamp);
+    }
+
+    function isValidPackMember(data) {
+      return data.packId is string && isValidId(data.packId) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 50 &&
+             isValidOptionalString(data, 'avatarUrl', 500) &&
+             data.role in ['CREATOR', 'TESTER'] &&
+             data.status in ['ACTIVE', 'LEFT', 'INACTIVE'] &&
+             data.checkInsCompleted is int && data.checkInsCompleted >= 0 && data.checkInsCompleted <= 14 &&
+             data.agreementAccepted is bool && data.agreementAccepted == true;
+    }
+
+    function isValidDailyCheckIn(data) {
+      return data.packId is string && isValidId(data.packId) &&
+             data.appId is string && isValidId(data.appId) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.dayNumber is int && data.dayNumber >= 1 && data.dayNumber <= 14 &&
+             data.voluntaryParticipationConfirmed is bool && data.voluntaryParticipationConfirmed == true &&
+             data.functionalityNotes is string && data.functionalityNotes.size() >= 3 && data.functionalityNotes.size() <= 600 &&
+             data.usabilityFeedback is string && data.usabilityFeedback.size() >= 3 && data.usabilityFeedback.size() <= 600 &&
+             isValidOptionalString(data, 'bugsEncountered', 600) &&
+             isValidOptionalString(data, 'suggestions', 600);
+    }
+
+    function isValidTestingFeedback(data) {
+      return data.packId is string && isValidId(data.packId) &&
+             data.appId is string && isValidId(data.appId) &&
+             data.appOwnerId is string && data.appOwnerId.size() >= 1 && data.appOwnerId.size() <= 128 &&
+             data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 50 &&
+             data.dayNumber is int && data.dayNumber >= 1 && data.dayNumber <= 14 &&
+             data.functionalityNotes is string && data.functionalityNotes.size() >= 3 && data.functionalityNotes.size() <= 600 &&
+             data.usabilityFeedback is string && data.usabilityFeedback.size() >= 3 && data.usabilityFeedback.size() <= 600 &&
+             isValidOptionalString(data, 'bugsEncountered', 600) &&
+             isValidOptionalString(data, 'suggestions', 600);
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.type in ['NEW_PACK', 'PACK_MEMBERSHIP', 'PACK_STARTING', 'DAILY_REMINDER', 'NEW_FEEDBACK', 'PACK_COMPLETED', 'SECURITY_UPDATE'] &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+             data.body is string && data.body.size() >= 2 && data.body.size() <= 400 &&
+             isValidOptionalString(data, 'relatedId', 128) &&
+             data.readFlag is bool;
+    }
+
+    function isValidSparksTx(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.amount is int && data.amount >= 1 && data.amount <= 50 &&
+             data.type == 'EARN' &&
+             data.reason in ['DAILY_CHECKIN', 'CONSTRUCTIVE_FEEDBACK', 'PACK_COMPLETED', 'WELCOME_ACTIVITY'] &&
+             data.description is string && data.description.size() >= 3 && data.description.size() <= 200 &&
+             data.referenceId is string && isValidId(data.referenceId);
+    }
+
+    function isValidTrustHistory(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.delta is int && data.delta >= -10 && data.delta <= 15 &&
+             data.newScore is int && data.newScore >= 0 && data.newScore <= 100 &&
+             data.reason in ['INITIAL_VERIFIED', 'DAILY_CHECKIN', 'PACK_COMPLETED', 'FEEDBACK_SUBMITTED', 'LEFT_ACTIVE_PACK'] &&
+             data.description is string && data.description.size() >= 3 && data.description.size() <= 200 &&
+             data.referenceId is string && isValidId(data.referenceId);
+    }
+
+    function isValidChatRoom(data) {
+      return data.packId is string && isValidId(data.packId) &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 80 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 12 &&
+             (data.memberUids[0] is string) &&
+             isValidOptionalString(data, 'lastMessageText', 300) &&
+             (!('lastMessageAt' in data) || data.lastMessageAt is timestamp);
+    }
+
+    function isValidChatMessage(data) {
+      return data.roomId is string && isValidId(data.roomId) &&
+             data.packId is string && isValidId(data.packId) &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 2 && data.senderName.size() <= 50 &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 500 &&
+             !(data.text.lower().matches('.*\\.(apk|exe|dex|jar|so|zip|bat|sh)$')) &&
+             !(data.text.lower().matches('.*\\.(apk|exe|dex|jar|so|zip|bat|sh)[^a-z0-9].*')) &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 12 &&
+             (data.memberUids[0] is string);
+    }
+
+    function isValidUserReport(data) {
+      return data.reporterId is string && data.reporterId.size() >= 1 && data.reporterId.size() <= 128 &&
+             data.targetType in ['APP', 'BROKEN_URL', 'CHAT_MESSAGE', 'USER', 'OTHER'] &&
+             data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 160 &&
+             data.reason in ['SPAM', 'BROKEN_LINK', 'ABUSE', 'POLICY_VIOLATION', 'MISLEADING_CLAIMS', 'OTHER'] &&
+             data.details is string && data.details.size() >= 10 && data.details.size() <= 1000 &&
+             data.status == 'SUBMITTED_FOR_HUMAN_REVIEW';
+    }
+
+    function isValidBlockedUser(data) {
+      return data.blockerId is string && data.blockerId.size() >= 1 && data.blockerId.size() <= 128 &&
+             data.blockedUserId is string && data.blockedUserId.size() >= 1 && data.blockedUserId.size() <= 128 &&
+             data.blockedUserName is string && data.blockedUserName.size() >= 1 && data.blockedUserName.size() <= 60 &&
+             isValidOptionalString(data, 'reason', 200);
+    }
+
+    // --- COLLECTION RULES ---
+
+    // 1. Users (Private Account + Public Subcollection)
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'ageConfirmed18Plus', 'privacyConsentAccepted', 'sparksBalance', 'trustScore', 'trustLevel', 'packsJoinedCount', 'completedPacksCount', 'totalCheckInsCount', 'notificationsEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'avatarUrl', 'bio', 'ageConfirmed18Plus', 'privacyConsentAccepted', 'sparksBalance', 'trustScore', 'trustLevel', 'packsJoinedCount', 'completedPacksCount', 'totalCheckInsCount', 'fcmToken', 'notificationsEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().sparksBalance == 0 &&
+                       incoming().trustScore == 50 &&
+                       incoming().trustLevel == 'NEWCOMER' &&
+                       incoming().packsJoinedCount == 0 &&
+                       incoming().completedPacksCount == 0 &&
+                       incoming().totalCheckInsCount == 0 &&
+                       isValidServerTimestamp(incoming().createdAt) &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       isValidUserAccount(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserAccount(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().ageConfirmed18Plus == existing().ageConfirmed18Plus &&
+                       incoming().privacyConsentAccepted == existing().privacyConsentAccepted &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       incoming().sparksBalance >= existing().sparksBalance &&
+                       incoming().sparksBalance <= existing().sparksBalance + 50 &&
+                       incoming().trustScore >= existing().trustScore - 10 &&
+                       incoming().trustScore <= existing().trustScore + 15 &&
+                       incoming().packsJoinedCount >= existing().packsJoinedCount - 1 &&
+                       incoming().packsJoinedCount <= existing().packsJoinedCount + 1 &&
+                       incoming().completedPacksCount >= existing().completedPacksCount &&
+                       incoming().completedPacksCount <= existing().completedPacksCount + 1 &&
+                       incoming().totalCheckInsCount >= existing().totalCheckInsCount &&
+                       incoming().totalCheckInsCount <= existing().totalCheckInsCount + 1 &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'avatarUrl', 'bio', 'sparksBalance', 'trustScore', 'trustLevel', 'packsJoinedCount', 'completedPacksCount', 'totalCheckInsCount', 'fcmToken', 'notificationsEnabled', 'updatedAt']);
+
+      allow delete: if isOwner(userId);
+
+      match /public/{docId} {
+        allow get: if isSignedIn() && isValidId(docId);
+        allow list: if isSignedIn();
+        allow create: if isOwner(userId) &&
+                         docId == 'profile' &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'displayName', 'trustScore', 'trustLevel', 'packsJoinedCount', 'completedPacksCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'displayName', 'avatarUrl', 'bio', 'trustScore', 'trustLevel', 'packsJoinedCount', 'completedPacksCount', 'createdAt', 'updatedAt']) &&
+                         incoming().trustScore == 50 &&
+                         incoming().trustLevel == 'NEWCOMER' &&
+                         isValidServerTimestamp(incoming().createdAt) &&
+                         isValidServerTimestamp(incoming().updatedAt) &&
+                         isValidPublicProfile(incoming());
+        allow update: if isOwner(userId) &&
+                         docId == 'profile' &&
+                         isValidPublicProfile(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidServerTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarUrl', 'bio', 'trustScore', 'trustLevel', 'packsJoinedCount', 'completedPacksCount', 'updatedAt']);
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // 2. Apps
+    match /apps/{appId} {
+      allow get: if isSignedIn() && isValidId(appId) && (resource == null || existing().status == 'PUBLISHED' || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && (resource.data.status == 'PUBLISHED' || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(appId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().keys().hasAll(['ownerId', 'appName', 'developerName', 'packageName', 'playStoreUrl', 'description', 'category', 'testingInstructions', 'status', 'volunteersCount', 'testingActivityCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerId', 'appName', 'developerName', 'packageName', 'playStoreUrl', 'description', 'category', 'testingInstructions', 'testingContact', 'iconBase64', 'status', 'volunteersCount', 'testingActivityCount', 'createdAt', 'updatedAt']) &&
+                       incoming().volunteersCount == 0 &&
+                       incoming().testingActivityCount == 0 &&
+                       isValidServerTimestamp(incoming().createdAt) &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       isValidApp(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(appId) &&
+                       isValidApp(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       (
+                         (existing().ownerId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['appName', 'developerName', 'packageName', 'playStoreUrl', 'description', 'category', 'testingInstructions', 'testingContact', 'iconBase64', 'status', 'updatedAt'])) ||
+                         (existing().status == 'PUBLISHED' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['volunteersCount', 'testingActivityCount', 'updatedAt']) &&
+                          incoming().volunteersCount >= existing().volunteersCount - 1 &&
+                          incoming().volunteersCount <= existing().volunteersCount + 1 &&
+                          incoming().testingActivityCount >= existing().testingActivityCount &&
+                          incoming().testingActivityCount <= existing().testingActivityCount + 1)
+                       );
+
+      allow delete: if isSignedIn() && isValidId(appId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 3. Testing Packs
+    match /testingPacks/{packId} {
+      allow get: if isSignedIn() && isValidId(packId) &&
+                    (resource == null ||
+                     existing().status in ['WAITING_FOR_MEMBERS', 'READY_TO_START', 'ACTIVE', 'COMPLETED'] ||
+                     existing().creatorId == request.auth.uid ||
+                     request.auth.uid in existing().memberUids);
+
+      allow list: if isSignedIn() &&
+                     (resource.data.status in ['WAITING_FOR_MEMBERS', 'READY_TO_START', 'ACTIVE', 'COMPLETED'] ||
+                      resource.data.creatorId == request.auth.uid ||
+                      request.auth.uid in resource.data.memberUids);
+
+      allow create: if isSignedIn() &&
+                       isValidId(packId) &&
+                       incoming().creatorId == request.auth.uid &&
+                       incoming().keys().hasAll(['creatorId', 'appId', 'appName', 'appCategory', 'appPackageName', 'playStoreUrl', 'testingInstructions', 'title', 'targetTesters', 'joinedCount', 'durationDays', 'status', 'memberUids', 'totalCheckIns', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['creatorId', 'appId', 'appName', 'appCategory', 'appPackageName', 'playStoreUrl', 'testingInstructions', 'title', 'targetTesters', 'joinedCount', 'durationDays', 'status', 'memberUids', 'totalCheckIns', 'startDate', 'endDate', 'createdAt', 'updatedAt']) &&
+                       incoming().joinedCount == 1 &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().memberUids[0] == request.auth.uid &&
+                       incoming().status == 'WAITING_FOR_MEMBERS' &&
+                       incoming().totalCheckIns == 0 &&
+                       !('startDate' in incoming()) &&
+                       !('endDate' in incoming()) &&
+                       isValidServerTimestamp(incoming().createdAt) &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       isValidTestingPack(incoming()) &&
+                       exists(/databases/$(database)/documents/apps/$(incoming().appId));
+
+      allow update: if isSignedIn() &&
+                       isValidId(packId) &&
+                       isValidTestingPack(incoming()) &&
+                       !(existing().status in ['COMPLETED', 'CANCELLED']) &&
+                       incoming().creatorId == existing().creatorId &&
+                       incoming().appId == existing().appId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       (!('startDate' in existing()) || incoming().startDate == existing().startDate) &&
+                       (!('endDate' in existing()) || incoming().endDate == existing().endDate) &&
+                       (
+                         // Action: Volunteer joins pack
+                         (existing().status == 'WAITING_FOR_MEMBERS' &&
+                          !(request.auth.uid in existing().memberUids) &&
+                          request.auth.uid in incoming().memberUids &&
+                          incoming().joinedCount == existing().joinedCount + 1 &&
+                          incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                          incoming().memberUids.hasAll(existing().memberUids) &&
+                          ((incoming().joinedCount < 12 && incoming().status == 'WAITING_FOR_MEMBERS') ||
+                           (incoming().joinedCount == 12 && incoming().status == 'ACTIVE' && 'startDate' in incoming() && 'endDate' in incoming())) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'joinedCount', 'status', 'startDate', 'endDate', 'updatedAt'])) ||
+
+                         // Action: Creator activates ready pack or member logs check-in / completes 14-day period
+                         (request.auth.uid in existing().memberUids &&
+                          existing().status == 'ACTIVE' &&
+                          incoming().status in ['ACTIVE', 'COMPLETED'] &&
+                          incoming().totalCheckIns >= existing().totalCheckIns &&
+                          incoming().totalCheckIns <= existing().totalCheckIns + 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['totalCheckIns', 'status', 'updatedAt'])) ||
+
+                         // Action: Member leaves waiting or active pack transparently
+                         (request.auth.uid in existing().memberUids &&
+                          request.auth.uid != existing().creatorId &&
+                          !(request.auth.uid in incoming().memberUids) &&
+                          incoming().joinedCount == existing().joinedCount - 1 &&
+                          incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+                          existing().memberUids.hasAll(incoming().memberUids) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'joinedCount', 'updatedAt'])) ||
+
+                         // Action: Creator cancels pack before active
+                         (existing().creatorId == request.auth.uid &&
+                          existing().status in ['WAITING_FOR_MEMBERS', 'READY_TO_START'] &&
+                          incoming().status == 'CANCELLED' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                       );
+
+      allow delete: if false;
+    }
+
+    // 4. Pack Members (keyed as {packId}_{userId})
+    match /packMembers/{memberDocId} {
+      allow get: if isSignedIn() && isValidId(memberDocId) &&
+                    (resource == null || existing().userId == request.auth.uid || existing().agreementAccepted == true);
+      allow list: if isSignedIn() &&
+                     (resource.data.userId == request.auth.uid || resource.data.agreementAccepted == true);
+
+      allow create: if isSignedIn() &&
+                       isValidId(memberDocId) &&
+                       memberDocId == (incoming().packId + '_' + request.auth.uid) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['packId', 'userId', 'displayName', 'role', 'status', 'checkInsCompleted', 'agreementAccepted', 'joinedAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['packId', 'userId', 'displayName', 'avatarUrl', 'role', 'status', 'checkInsCompleted', 'agreementAccepted', 'joinedAt', 'updatedAt']) &&
+                       incoming().checkInsCompleted == 0 &&
+                       incoming().status == 'ACTIVE' &&
+                       isValidServerTimestamp(incoming().joinedAt) &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       isValidPackMember(incoming()) &&
+                       existsAfter(/databases/$(database)/documents/testingPacks/$(incoming().packId));
+
+      allow update: if isSignedIn() &&
+                       isValidId(memberDocId) &&
+                       existing().userId == request.auth.uid &&
+                       isValidPackMember(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().packId == existing().packId &&
+                       incoming().joinedAt == existing().joinedAt &&
+                       incoming().checkInsCompleted >= existing().checkInsCompleted &&
+                       incoming().checkInsCompleted <= existing().checkInsCompleted + 1 &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'checkInsCompleted', 'displayName', 'avatarUrl', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(memberDocId) && existing().userId == request.auth.uid;
+    }
+
+    // 5. Daily Check-Ins (keyed as {packId}_{userId}_day{dayNumber})
+    match /dailyCheckIns/{checkInId} {
+      allow get: if isSignedIn() && isValidId(checkInId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(checkInId) &&
+                       checkInId == (incoming().packId + '_' + request.auth.uid + '_day' + string(incoming().dayNumber)) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['packId', 'appId', 'userId', 'dayNumber', 'voluntaryParticipationConfirmed', 'functionalityNotes', 'usabilityFeedback', 'createdAt']) &&
+                       incoming().keys().hasOnly(['packId', 'appId', 'userId', 'dayNumber', 'voluntaryParticipationConfirmed', 'functionalityNotes', 'usabilityFeedback', 'bugsEncountered', 'suggestions', 'createdAt']) &&
+                       isValidServerTimestamp(incoming().createdAt) &&
+                       isValidDailyCheckIn(incoming()) &&
+                       exists(/databases/$(database)/documents/packMembers/$(incoming().packId + '_' + request.auth.uid));
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(checkInId) && existing().userId == request.auth.uid;
+    }
+
+    // 6. Testing Feedback
+    match /testingFeedback/{feedbackId} {
+      allow get: if isSignedIn() && isValidId(feedbackId) &&
+                    (resource == null || existing().authorId == request.auth.uid || existing().appOwnerId == request.auth.uid || existing().appId is string);
+      allow list: if isSignedIn() &&
+                     (resource.data.authorId == request.auth.uid || resource.data.appOwnerId == request.auth.uid || resource.data.appId is string);
+
+      allow create: if isSignedIn() &&
+                       isValidId(feedbackId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().keys().hasAll(['packId', 'appId', 'appOwnerId', 'authorId', 'authorName', 'dayNumber', 'functionalityNotes', 'usabilityFeedback', 'createdAt']) &&
+                       incoming().keys().hasOnly(['packId', 'appId', 'appOwnerId', 'authorId', 'authorName', 'dayNumber', 'functionalityNotes', 'usabilityFeedback', 'bugsEncountered', 'suggestions', 'createdAt']) &&
+                       isValidServerTimestamp(incoming().createdAt) &&
+                       isValidTestingFeedback(incoming()) &&
+                       exists(/databases/$(database)/documents/apps/$(incoming().appId));
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(feedbackId) && existing().authorId == request.auth.uid;
+    }
+
+    // 7. Notifications
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(notificationId) &&
+                       incoming().keys().hasAll(['userId', 'type', 'title', 'body', 'readFlag', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'type', 'title', 'body', 'relatedId', 'readFlag', 'createdAt']) &&
+                       incoming().readFlag == false &&
+                       isValidServerTimestamp(incoming().createdAt) &&
+                       isValidNotification(incoming()) &&
+                       (incoming().userId == request.auth.uid ||
+                        (incoming().type in ['PACK_MEMBERSHIP', 'NEW_FEEDBACK', 'PACK_STARTING', 'PACK_COMPLETED'] &&
+                         'relatedId' in incoming()));
+
+      allow update: if isSignedIn() &&
+                       isValidId(notificationId) &&
+                       existing().userId == request.auth.uid &&
+                       isValidNotification(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['readFlag']);
+
+      allow delete: if isSignedIn() && isValidId(notificationId) && existing().userId == request.auth.uid;
+    }
+
+    // 8. Sparks Transactions (Immutable Ledger keyed as {userId}_{referenceId}_{reason})
+    match /sparksTransactions/{txId} {
+      allow get: if isSignedIn() && isValidId(txId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(txId) &&
+                       txId == (request.auth.uid + '_' + incoming().referenceId + '_' + incoming().reason) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'amount', 'type', 'reason', 'description', 'referenceId', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'amount', 'type', 'reason', 'description', 'referenceId', 'createdAt']) &&
+                       isValidServerTimestamp(incoming().createdAt) &&
+                       isValidSparksTx(incoming());
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(txId) && existing().userId == request.auth.uid;
+    }
+
+    // 9. Trust History (Immutable Ledger keyed as {userId}_{referenceId}_{reason})
+    match /trustHistory/{historyId} {
+      allow get: if isSignedIn() && isValidId(historyId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(historyId) &&
+                       historyId == (request.auth.uid + '_' + incoming().referenceId + '_' + incoming().reason) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'delta', 'newScore', 'reason', 'description', 'referenceId', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'delta', 'newScore', 'reason', 'description', 'referenceId', 'createdAt']) &&
+                       isValidServerTimestamp(incoming().createdAt) &&
+                       isValidTrustHistory(incoming());
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(historyId) && existing().userId == request.auth.uid;
+    }
+
+    // 10. Chat Rooms (keyed as packId)
+    match /chatRooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId) && (resource == null || request.auth.uid in existing().memberUids);
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       roomId == incoming().packId &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().keys().hasAll(['packId', 'title', 'memberUids', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['packId', 'title', 'memberUids', 'lastMessageText', 'lastMessageAt', 'createdAt', 'updatedAt']) &&
+                       isValidServerTimestamp(incoming().createdAt) &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       isValidChatRoom(incoming()) &&
+                       existsAfter(/databases/$(database)/documents/testingPacks/$(incoming().packId));
+
+      allow update: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       isValidChatRoom(incoming()) &&
+                       incoming().packId == existing().packId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       (request.auth.uid in existing().memberUids || request.auth.uid in incoming().memberUids) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'lastMessageText', 'lastMessageAt', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // 11. Chat Messages (Text-Only, Member-Isolated)
+    match /chatMessages/{messageId} {
+      allow get: if isSignedIn() && isValidId(messageId) && (resource == null || request.auth.uid in existing().memberUids);
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(messageId) &&
+                       incoming().senderId == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().keys().hasAll(['roomId', 'packId', 'senderId', 'senderName', 'text', 'memberUids', 'createdAt']) &&
+                       incoming().keys().hasOnly(['roomId', 'packId', 'senderId', 'senderName', 'text', 'memberUids', 'createdAt']) &&
+                       isValidServerTimestamp(incoming().createdAt) &&
+                       isValidChatMessage(incoming()) &&
+                       request.auth.uid in get(/databases/$(database)/documents/chatRooms/$(incoming().roomId)).data.memberUids;
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(messageId) && existing().senderId == request.auth.uid;
+    }
+
+    // 12. User Reports (Human Review Queue, No Admin Panel)
+    match /userReports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (resource == null || existing().reporterId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.reporterId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().reporterId == request.auth.uid &&
+                       incoming().keys().hasAll(['reporterId', 'targetType', 'targetId', 'reason', 'details', 'status', 'createdAt']) &&
+                       incoming().keys().hasOnly(['reporterId', 'targetType', 'targetId', 'reason', 'details', 'status', 'createdAt']) &&
+                       isValidServerTimestamp(incoming().createdAt) &&
+                       isValidUserReport(incoming());
+
+      allow update, delete: if false;
+    }
+
+    // 13. Blocked Users (keyed as {blockerId}_{blockedUserId})
+    match /blockedUsers/{blockId} {
+      allow get: if isSignedIn() && isValidId(blockId) && (resource == null || existing().blockerId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.blockerId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(blockId) &&
+                       blockId == (request.auth.uid + '_' + incoming().blockedUserId) &&
+                       incoming().blockerId == request.auth.uid &&
+                       incoming().blockedUserId != request.auth.uid &&
+                       incoming().keys().hasAll(['blockerId', 'blockedUserId', 'blockedUserName', 'createdAt']) &&
+                       incoming().keys().hasOnly(['blockerId', 'blockedUserId', 'blockedUserName', 'reason', 'createdAt']) &&
+                       isValidServerTimestamp(incoming().createdAt) &&
+                       isValidBlockedUser(incoming());
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(blockId) && existing().blockerId == request.auth.uid;
+    }
+  }
+}

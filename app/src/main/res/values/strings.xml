@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">TestCircle</string>
+    <string name="app_tagline">Find Testers. Test Together. Build Better.</string>
+    <string name="app_subtitle">Android App Testing Community</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_packs">Packs</string>
+    <string name="nav_my_apps">My Apps</string>
+    <string name="nav_profile">Profile</string>
+    <string name="sign_in_with_google">Continue with Google</string>
+    <string name="age_consent_label">I confirm that I am at least 18 years old and eligible to participate in the TestCircle community.</string>
+    <string name="privacy_consent_label">I agree to the TestCircle Privacy Policy, Terms &amp; Conditions, and Community Guidelines.</string>
+    <string name="sparks_disclaimer">Sparks are virtual community recognition points only. They have no cash value, cannot be withdrawn or transferred, and are never awarded for positive Play Store reviews or ratings.</string>
+    <string name="pack_play_disclaimer">TestCircle connects volunteer developers for genuine 14-day testing collaboration. Participation does not guarantee Google Play production approval; developers remain responsible for Google Play requirements.</string>
+    <string name="support_email">support@testcircle.community</string>
+    <string name="error_generic">Something went wrong. Please try again.</string>
+</resources>

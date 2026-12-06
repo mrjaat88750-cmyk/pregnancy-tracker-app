@@ -1,0 +1,312 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account record owned strictly by the authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "Community display name" },
+        "email": { "type": "string", "description": "Account email address" },
+        "avatarUrl": { "type": "string", "description": "Optional avatar URL" },
+        "bio": { "type": "string", "description": "Developer/tester bio" },
+        "ageConfirmed18Plus": { "type": "boolean", "description": "18+ age confirmation" },
+        "privacyConsentAccepted": { "type": "boolean", "description": "Privacy policy & terms consent" },
+        "sparksBalance": { "type": "integer", "description": "Virtual community points balance (no cash value)" },
+        "trustScore": { "type": "integer", "description": "Community reliability score 0-100" },
+        "trustLevel": { "type": "string", "enum": ["NEWCOMER", "RELIABLE", "TRUSTED", "GUARDIAN"] },
+        "packsJoinedCount": { "type": "integer" },
+        "completedPacksCount": { "type": "integer" },
+        "totalCheckInsCount": { "type": "integer" },
+        "fcmToken": { "type": "string", "description": "Optional FCM token" },
+        "notificationsEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "ageConfirmed18Plus", "privacyConsentAccepted", "sparksBalance", "trustScore", "trustLevel", "packsJoinedCount", "completedPacksCount", "totalCheckInsCount", "notificationsEnabled", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Non-PII community member profile readable by authenticated members.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "avatarUrl": { "type": "string" },
+        "bio": { "type": "string" },
+        "trustScore": { "type": "integer" },
+        "trustLevel": { "type": "string", "enum": ["NEWCOMER", "RELIABLE", "TRUSTED", "GUARDIAN"] },
+        "packsJoinedCount": { "type": "integer" },
+        "completedPacksCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "trustScore", "trustLevel", "packsJoinedCount", "completedPacksCount", "createdAt", "updatedAt"]
+    },
+    "SubmittedApp": {
+      "title": "SubmittedApp",
+      "description": "Developer-submitted Android app for community testing.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "appName": { "type": "string" },
+        "developerName": { "type": "string" },
+        "packageName": { "type": "string" },
+        "playStoreUrl": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string", "enum": ["Games", "Education", "Tools", "Productivity", "Entertainment"] },
+        "testingInstructions": { "type": "string" },
+        "testingContact": { "type": "string" },
+        "iconBase64": { "type": "string" },
+        "status": { "type": "string", "enum": ["DRAFT", "PUBLISHED"] },
+        "volunteersCount": { "type": "integer" },
+        "testingActivityCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "appName", "developerName", "packageName", "playStoreUrl", "description", "category", "testingInstructions", "status", "volunteersCount", "testingActivityCount", "createdAt", "updatedAt"]
+    },
+    "TestingPack": {
+      "title": "TestingPack",
+      "description": "Structured 12-tester, 14-day community testing pack.",
+      "type": "object",
+      "properties": {
+        "creatorId": { "type": "string" },
+        "appId": { "type": "string" },
+        "appName": { "type": "string" },
+        "appCategory": { "type": "string" },
+        "appPackageName": { "type": "string" },
+        "playStoreUrl": { "type": "string" },
+        "testingInstructions": { "type": "string" },
+        "title": { "type": "string" },
+        "targetTesters": { "type": "integer" },
+        "joinedCount": { "type": "integer" },
+        "durationDays": { "type": "integer" },
+        "status": { "type": "string", "enum": ["WAITING_FOR_MEMBERS", "READY_TO_START", "ACTIVE", "COMPLETED", "CANCELLED"] },
+        "memberUids": { "type": "array" },
+        "totalCheckIns": { "type": "integer" },
+        "startDate": { "type": "string", "format": "date-time" },
+        "endDate": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["creatorId", "appId", "appName", "appCategory", "appPackageName", "playStoreUrl", "testingInstructions", "title", "targetTesters", "joinedCount", "durationDays", "status", "memberUids", "totalCheckIns", "createdAt", "updatedAt"]
+    },
+    "PackMember": {
+      "title": "PackMember",
+      "description": "Membership record for a volunteer tester inside a testing pack.",
+      "type": "object",
+      "properties": {
+        "packId": { "type": "string" },
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "avatarUrl": { "type": "string" },
+        "role": { "type": "string", "enum": ["CREATOR", "TESTER"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "LEFT", "INACTIVE"] },
+        "checkInsCompleted": { "type": "integer" },
+        "agreementAccepted": { "type": "boolean" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["packId", "userId", "displayName", "role", "status", "checkInsCompleted", "agreementAccepted", "joinedAt", "updatedAt"]
+    },
+    "DailyCheckIn": {
+      "title": "DailyCheckIn",
+      "description": "Immutable daily testing check-in record for a pack day 1-14.",
+      "type": "object",
+      "properties": {
+        "packId": { "type": "string" },
+        "appId": { "type": "string" },
+        "userId": { "type": "string" },
+        "dayNumber": { "type": "integer" },
+        "voluntaryParticipationConfirmed": { "type": "boolean" },
+        "functionalityNotes": { "type": "string" },
+        "usabilityFeedback": { "type": "string" },
+        "bugsEncountered": { "type": "string" },
+        "suggestions": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["packId", "appId", "userId", "dayNumber", "voluntaryParticipationConfirmed", "functionalityNotes", "usabilityFeedback", "createdAt"]
+    },
+    "TestingFeedback": {
+      "title": "TestingFeedback",
+      "description": "Constructive testing feedback shared with app developers and pack members.",
+      "type": "object",
+      "properties": {
+        "packId": { "type": "string" },
+        "appId": { "type": "string" },
+        "appOwnerId": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "dayNumber": { "type": "integer" },
+        "functionalityNotes": { "type": "string" },
+        "usabilityFeedback": { "type": "string" },
+        "bugsEncountered": { "type": "string" },
+        "suggestions": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["packId", "appId", "appOwnerId", "authorId", "authorName", "dayNumber", "functionalityNotes", "usabilityFeedback", "createdAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "User notification item.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["NEW_PACK", "PACK_MEMBERSHIP", "PACK_STARTING", "DAILY_REMINDER", "NEW_FEEDBACK", "PACK_COMPLETED", "SECURITY_UPDATE"] },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "relatedId": { "type": "string" },
+        "readFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "title", "body", "readFlag", "createdAt"]
+    },
+    "SparksTransaction": {
+      "title": "SparksTransaction",
+      "description": "Virtual Sparks activity entry (no monetary value).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "amount": { "type": "integer" },
+        "type": { "type": "string", "enum": ["EARN"] },
+        "reason": { "type": "string", "enum": ["DAILY_CHECKIN", "CONSTRUCTIVE_FEEDBACK", "PACK_COMPLETED", "WELCOME_ACTIVITY"] },
+        "description": { "type": "string" },
+        "referenceId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "amount", "type", "reason", "description", "referenceId", "createdAt"]
+    },
+    "TrustHistoryEntry": {
+      "title": "TrustHistoryEntry",
+      "description": "Explainable Trust Score history entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "delta": { "type": "integer" },
+        "newScore": { "type": "integer" },
+        "reason": { "type": "string", "enum": ["INITIAL_VERIFIED", "DAILY_CHECKIN", "PACK_COMPLETED", "FEEDBACK_SUBMITTED", "LEFT_ACTIVE_PACK"] },
+        "description": { "type": "string" },
+        "referenceId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "delta", "newScore", "reason", "description", "referenceId", "createdAt"]
+    },
+    "ChatRoom": {
+      "title": "ChatRoom",
+      "description": "Pack-specific text-only group chat room.",
+      "type": "object",
+      "properties": {
+        "packId": { "type": "string" },
+        "title": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "lastMessageText": { "type": "string" },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["packId", "title", "memberUids", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Text-only pack chat message.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "packId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "packId", "senderId", "senderName", "text", "memberUids", "createdAt"]
+    },
+    "UserReport": {
+      "title": "UserReport",
+      "description": "Community safety report queued for human review.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["APP", "BROKEN_URL", "CHAT_MESSAGE", "USER", "OTHER"] },
+        "targetId": { "type": "string" },
+        "reason": { "type": "string", "enum": ["SPAM", "BROKEN_LINK", "ABUSE", "POLICY_VIOLATION", "MISLEADING_CLAIMS", "OTHER"] },
+        "details": { "type": "string" },
+        "status": { "type": "string", "enum": ["SUBMITTED_FOR_HUMAN_REVIEW"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "targetType", "targetId", "reason", "details", "status", "createdAt"]
+    },
+    "BlockedUser": {
+      "title": "BlockedUser",
+      "description": "User block record owned by blockerId.",
+      "type": "object",
+      "properties": {
+        "blockerId": { "type": "string" },
+        "blockedUserId": { "type": "string" },
+        "blockedUserName": { "type": "string" },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["blockerId", "blockedUserId", "blockedUserName", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account & settings owned strictly by userId."
+    },
+    "/users/{userId}/public/{docId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public non-PII community member profile."
+    },
+    "/apps/{appId}": {
+      "schema": { "$ref": "#/entities/SubmittedApp" },
+      "description": "Developer-submitted Android apps for community testing."
+    },
+    "/testingPacks/{packId}": {
+      "schema": { "$ref": "#/entities/TestingPack" },
+      "description": "Structured 12-tester, 14-day testing packs."
+    },
+    "/packMembers/{memberDocId}": {
+      "schema": { "$ref": "#/entities/PackMember" },
+      "description": "Pack membership documents keyed as {packId}_{userId}."
+    },
+    "/dailyCheckIns/{checkInId}": {
+      "schema": { "$ref": "#/entities/DailyCheckIn" },
+      "description": "Daily check-in records keyed as {packId}_{userId}_day{dayNumber}."
+    },
+    "/testingFeedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/TestingFeedback" },
+      "description": "Constructive feedback submitted during pack testing."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "User-scoped notification records."
+    },
+    "/sparksTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/SparksTransaction" },
+      "description": "Immutable Sparks point ledger keyed as {userId}_{referenceId}_{reason}."
+    },
+    "/trustHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/TrustHistoryEntry" },
+      "description": "Immutable Trust Score ledger keyed as {userId}_{referenceId}_{reason}."
+    },
+    "/chatRooms/{roomId}": {
+      "schema": { "$ref": "#/entities/ChatRoom" },
+      "description": "Pack-scoped group chat rooms."
+    },
+    "/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Text-only group chat messages with denormalized memberUids."
+    },
+    "/userReports/{reportId}": {
+      "schema": { "$ref": "#/entities/UserReport" },
+      "description": "Community abuse and broken-link reports for human review."
+    },
+    "/blockedUsers/{blockId}": {
+      "schema": { "$ref": "#/entities/BlockedUser" },
+      "description": "User block records keyed as {blockerId}_{blockedUserId}."
+    }
+  }
+}

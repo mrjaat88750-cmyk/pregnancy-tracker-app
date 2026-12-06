@@ -1,0 +1,6 @@
+{
+  "name": "TestCircle",
+  "description": "Android app testing community where developers discover apps, join 14-day testing packs, and exchange genuine feedback.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
