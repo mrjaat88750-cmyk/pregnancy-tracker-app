@@ -8,6 +8,7 @@ import com.example.data.model.ChatRoom
 import com.example.data.model.ReportReason
 import com.example.data.model.ReportTargetType
 import com.example.data.model.UserReport
+import com.example.data.remote.FirebaseConfigHelper
 import com.example.data.remote.OperationType
 import com.example.data.remote.handleFirestoreError
 import com.example.util.Validators
@@ -32,11 +33,7 @@ class CommunityRepository(
     private val db: FirebaseFirestore,
     private val auth: FirebaseAuth = Firebase.auth
 ) {
-    constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        )
-    )
+    constructor(context: Context) : this(FirebaseConfigHelper.getFirestore(context))
 
     private var lastMessageSentMillis = 0L
 

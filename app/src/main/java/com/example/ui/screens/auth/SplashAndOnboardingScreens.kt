@@ -753,7 +753,7 @@ fun FirebaseSetupRequiredScreen(
                     Text(
                         text = "Setup Steps:\n" +
                             "1. Create or open your Firebase project in the Firebase Console.\n" +
-                            "2. Register Android package com.aistudio.testcircle.mvwkqp with your debug/release SHA-1.\n" +
+                            "2. Register Android package ${com.example.BuildConfig.APPLICATION_ID} with your debug/release SHA-1.\n" +
                             "3. Enable Google Sign-In under Authentication and create Cloud Firestore.\n" +
                             "4. Download google-services.json into app/google-services.json and rebuild.",
                         style = MaterialTheme.typography.bodySmall,

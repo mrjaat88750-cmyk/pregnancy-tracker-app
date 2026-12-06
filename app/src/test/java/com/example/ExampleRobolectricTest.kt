@@ -2,7 +2,9 @@ package com.example
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.remote.FirebaseConfigHelper
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -17,5 +19,16 @@ class ExampleRobolectricTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val appName = context.getString(R.string.app_name)
         assertEquals("TestCircle", appName)
+    }
+
+    @Test
+    fun `firebase config and applicationId match google-services json`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        assertEquals("com.aistudio.testcircle", BuildConfig.APPLICATION_ID)
+        val status = FirebaseConfigHelper.inspect(context)
+        assertTrue("Expected FirebaseApp initialized", status.hasFirebaseApp)
+        assertTrue("Expected google_app_id from google-services.json", status.hasGoogleAppId)
+        assertTrue("Expected default_web_client_id from google-services.json", status.hasWebClientId)
+        assertTrue("Expected Firebase to be configured: ${status.missingItems}", status.isConfigured)
     }
 }
