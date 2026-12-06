@@ -43,7 +43,7 @@ object GoogleSignInHelper {
             onAuthSuccess()
             return
         }
-        val clientId = FirebaseConfigHelper.readStringResource(context, "default_web_client_id")
+        val clientId = FirebaseConfigHelper.getWebClientId(context)
         if (FirebaseConfigHelper.isPlaceholderValue(clientId)) {
             onUnauthenticated()
             return
@@ -89,7 +89,7 @@ object GoogleSignInHelper {
             )
             return
         }
-        val clientId = FirebaseConfigHelper.readStringResource(context, "default_web_client_id")
+        val clientId = FirebaseConfigHelper.getWebClientId(context)
         if (FirebaseConfigHelper.isPlaceholderValue(clientId)) {
             onAuthError("Google Sign-In configuration missing: default_web_client_id not found.")
             return

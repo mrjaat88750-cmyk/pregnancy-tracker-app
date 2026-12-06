@@ -29,6 +29,10 @@ class ExampleRobolectricTest {
         assertTrue("Expected FirebaseApp initialized", status.hasFirebaseApp)
         assertTrue("Expected google_app_id from google-services.json", status.hasGoogleAppId)
         assertTrue("Expected default_web_client_id from google-services.json", status.hasWebClientId)
+        assertEquals(
+            "287592373567-ommsjgopvderbob9j964lajf94muuov1.apps.googleusercontent.com",
+            FirebaseConfigHelper.getWebClientId(context)
+        )
         assertTrue("Expected Firebase to be configured: ${status.missingItems}", status.isConfigured)
     }
 }
