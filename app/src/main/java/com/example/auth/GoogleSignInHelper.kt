@@ -80,22 +80,26 @@ object GoogleSignInHelper {
         onAuthCancelled: () -> Unit,
         scope: CoroutineScope
     ) {
+        val x = com.example.ui.i18n.localizedExtrasForCode(com.example.ui.i18n.ActiveLanguageHolder.code)
         val configStatus = FirebaseConfigHelper.inspect(context)
         if (!configStatus.isConfigured) {
             onAuthError(
-                "Firebase is not configured: ${configStatus.missingItems.joinToString("; ")}. " +
-                    "Add a valid app/google-services.json in your Firebase Console."
+                String.format(
+                    java.util.Locale.getDefault(),
+                    x.authFirebaseNotConfiguredFormat,
+                    configStatus.missingItems.joinToString("; ")
+                )
             )
             return
         }
         val clientId = FirebaseConfigHelper.getWebClientId(context)
         if (FirebaseConfigHelper.isPlaceholderValue(clientId)) {
-            onAuthError("Google Sign-In configuration missing: default_web_client_id not found.")
+            onAuthError(x.authMissingWebClientId)
             return
         }
         val activity = context as? Activity
         if (activity == null) {
-            onAuthError("Unable to launch sign-in from non-activity context")
+            onAuthError(x.authNonActivityContext)
             return
         }
 
@@ -105,6 +109,7 @@ object GoogleSignInHelper {
             .build()
 
         scope.launch {
+            val activeX = com.example.ui.i18n.localizedExtrasForCode(com.example.ui.i18n.ActiveLanguageHolder.code)
             try {
                 val credential = credentialManager.getCredential(activity, request).credential
                 if (credential is CustomCredential && credential.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
@@ -112,14 +117,20 @@ object GoogleSignInHelper {
                     Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
                     onAuthSuccess()
                 } else {
-                    onAuthError("Unexpected credential type received from Google Sign-In.")
+                    onAuthError(activeX.authUnexpectedCredential)
                 }
             } catch (e: GetCredentialCancellationException) {
                 Log.w(TAG, "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
                 onAuthCancelled()
             } catch (e: Exception) {
                 Log.e(TAG, "Google Sign-In failed", e)
-                onAuthError(e.localizedMessage ?: "Sign in failed. Please try again.")
+                val lang = com.example.ui.i18n.ActiveLanguageHolder.code
+                val msg = if (lang == "en") {
+                    e.localizedMessage ?: activeX.authSignInFailed
+                } else {
+                    com.example.data.remote.friendlyFirestoreMessage(e, activeX.authSignInFailed)
+                }
+                onAuthError(msg)
             }
         }
     }

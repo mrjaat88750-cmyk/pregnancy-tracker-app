@@ -84,4 +84,141 @@ class ExampleUnitTest {
             )
         )
     }
+
+    @Test
+    fun `extractPackageNameFromUrl parses id query param or falls back to app slug`() {
+        assertEquals(
+            "com.example.myapp",
+            Validators.extractPackageNameFromUrl(
+                "https://play.google.com/store/apps/details?id=com.example.myapp&hl=en",
+                "My App"
+            )
+        )
+        assertEquals(
+            "com.testcircle.testcircle",
+            Validators.extractPackageNameFromUrl(
+                "https://play.google.com/store/apps/testing/123456",
+                "Test Circle!"
+            )
+        )
+    }
+
+    @Test
+    fun `formatCountdownHms formats remaining hours minutes seconds accurately`() {
+        val now = 1_700_000_000_000L
+        val target = Timestamp(Date(now + TimeUnit.HOURS.toMillis(23) + TimeUnit.MINUTES.toMillis(45) + TimeUnit.SECONDS.toMillis(9)))
+        assertEquals("23:45:09", DateTimeUtils.formatCountdownHms(target, now))
+        assertEquals("00:00:00", DateTimeUtils.formatCountdownHms(target, now + TimeUnit.HOURS.toMillis(25)))
+    }
+
+    @Test
+    fun `app listing statuses, 220 coin listing cost, and expiry countdown work accurately`() {
+        assertFalse(com.example.data.model.AppStatus.NOT_LISTED.isListed())
+        assertTrue(com.example.data.model.AppStatus.LISTED.isListed())
+        assertTrue(com.example.data.model.AppStatus.PUBLISHED.isListed())
+        assertEquals(220, com.example.data.model.ListingPlan.FREE.costSparks)
+        assertEquals(12, com.example.data.model.ListingPlan.FREE.maxTesters)
+
+        val now = 1_700_000_000_000L
+        val sixDaysLater = Timestamp(Date(now + TimeUnit.DAYS.toMillis(6)))
+        assertEquals("Expires in 6 days", DateTimeUtils.formatExpiryCountdown(sixDaysLater, now))
+        assertEquals("Listing expired", DateTimeUtils.formatExpiryCountdown(Timestamp(Date(now - 1000L)), now))
+    }
+
+    @Test
+    fun `admin unlimited coins and economy constants match policy`() {
+        assertTrue(com.example.util.AppVerificationHelper.isAdminEmail("mrjaat88750@gmail.com"))
+        assertTrue(com.example.util.AppVerificationHelper.isAdminEmail("MRJAAT88750@GMAIL.COM"))
+        assertFalse(com.example.util.AppVerificationHelper.isAdminEmail("tester@example.com"))
+
+        assertEquals(
+            "Unlimited ⚡",
+            com.example.util.AppVerificationHelper.formatCoinsDisplay(500, "mrjaat88750@gmail.com")
+        )
+        assertEquals(
+            "240 ⚡",
+            com.example.util.AppVerificationHelper.formatCoinsDisplay(240, "tester@example.com")
+        )
+
+        assertEquals(20, com.example.util.AppVerificationHelper.HOME_TEST_REWARD_COINS)
+        assertEquals(220, com.example.util.AppVerificationHelper.HOME_LISTING_COINS_COST)
+        assertEquals(80, com.example.util.AppVerificationHelper.GROUP_ENTRY_COINS_COST)
+        assertEquals(14, com.example.util.AppVerificationHelper.GROUP_DURATION_DAYS)
+        assertEquals(30, com.example.util.AppVerificationHelper.ACTIVE_TEST_SECONDS_REQUIRED)
+        assertEquals(500, com.example.util.AppVerificationHelper.EARLY_BIRD_USER_LIMIT)
+        assertEquals(300, com.example.util.AppVerificationHelper.EARLY_BIRD_BONUS_COINS)
+        assertEquals(100, com.example.util.AppVerificationHelper.GROUP_COMPLETE_REWARD_COINS)
+        assertEquals(20, com.example.util.AppVerificationHelper.GROUP_MISS_DAY_PENALTY_COINS)
+        assertEquals(100, com.example.util.AppVerificationHelper.GROUP_LEAVE_PENALTY_COINS)
+    }
+
+    @Test
+    fun `world languages catalog provides global locales and search lookup`() {
+        val all = com.example.util.WorldLanguages.all
+        assertTrue(all.size >= 40)
+        assertEquals("Hindi", com.example.util.WorldLanguages.findByCode("hi").englishName)
+        assertEquals("हिन्दी", com.example.util.WorldLanguages.findByCode("hi").nativeName)
+        assertEquals("English", com.example.util.WorldLanguages.findByCode("EN").englishName)
+    }
+
+    @Test
+    fun `appStringsForCode provides full non-English translations including Hindi wizard and navigation`() {
+        val hi = com.example.ui.i18n.appStringsForCode("hi")
+        assertEquals("परीक्षण शुरू करने के लिए सेटअप पूरा करें", hi.wizardIntroTitle)
+        assertEquals("परीक्षण शुरू करें →", hi.wizardStartTestingCta)
+        assertEquals("क्विक ऐप्स", hi.quickAppsTitle)
+        assertEquals("मेरे ऐप्स", hi.myAppsTitle)
+        assertEquals("होम", hi.navHome)
+        assertEquals("ग्रुप्स", hi.navGroups)
+        assertEquals("प्रोफ़ाइल", hi.navProfile)
+        assertEquals(4, hi.wizardGuideSteps.size)
+        assertTrue(hi.faqItems.isNotEmpty())
+        assertTrue(hi.wizardStep2UnlockHint.isNotBlank())
+
+        val en = com.example.ui.i18n.appStringsForCode("en-US")
+        assertEquals("Complete Setup to Start Testing", en.wizardIntroTitle)
+        assertEquals("Start Testing →", en.wizardStartTestingCta)
+
+        val es = com.example.ui.i18n.appStringsForCode("es")
+        assertEquals("Apps Rápidas", es.quickAppsTitle)
+        assertEquals("Mis Apps", es.myAppsTitle)
+
+        val ar = com.example.ui.i18n.appStringsForCode("ar")
+        assertEquals("تطبيقات سريعة", ar.quickAppsTitle)
+        assertEquals("تطبيقاتي", ar.myAppsTitle)
+
+        val hiExtras = com.example.ui.i18n.localizedExtrasForCode("hi")
+        assertEquals("फ्री", hiExtras.freePlanName)
+        assertEquals("एडमिन: असीमित ⚡", hiExtras.adminUnlimitedCoinsMsg)
+
+        val itStrings = com.example.ui.i18n.appStringsForCode("it")
+        assertEquals("App Rapide", itStrings.quickAppsTitle)
+        assertEquals("Le mie App", itStrings.myAppsTitle)
+    }
+
+    @Test
+    fun `on-device review hash, OCR readability check, and Play icon metadata extraction work accurately`() {
+        val hash1 = com.example.util.ReviewScreenshotVerifier.sha256Hex("review screenshot bytes".toByteArray())
+        val hash2 = com.example.util.ReviewScreenshotVerifier.sha256Hex("review screenshot bytes".toByteArray())
+        val hash3 = com.example.util.ReviewScreenshotVerifier.sha256Hex("other bytes".toByteArray())
+        assertEquals(64, hash1.length)
+        assertEquals(hash1, hash2)
+        assertFalse(hash1 == hash3)
+        assertTrue(hash1.matches(Regex("^[a-f0-9]{64}$")))
+
+        assertTrue(com.example.util.ReviewScreenshotVerifier.isReadableReviewText("Great focus app! 5 stars"))
+        assertFalse(com.example.util.ReviewScreenshotVerifier.isReadableReviewText("..."))
+        assertFalse(com.example.util.ReviewScreenshotVerifier.isReadableReviewText(""))
+
+        val html = """
+            <html><head>
+            <meta property="og:image" content="https://play-lh.googleusercontent.com/abc123_xyz=w240-h480-rw" />
+            </head></html>
+        """.trimIndent()
+        val extracted = com.example.util.PlayStoreMetadataHelper.extractIconUrlFromHtml(html)
+        assertEquals("https://play-lh.googleusercontent.com/abc123_xyz=w240-h480-rw", extracted)
+        assertTrue(Validators.isValidIconUrl(extracted!!))
+        assertFalse(Validators.isValidIconUrl("http://insecure.example.com/icon.png"))
+        assertFalse(Validators.isValidIconUrl("javascript:alert(1)"))
+    }
 }

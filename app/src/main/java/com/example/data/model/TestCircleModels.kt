@@ -21,12 +21,34 @@ enum class AppCategory(val displayName: String) {
 }
 
 enum class AppStatus(val label: String) {
+    NOT_LISTED("Not Listed"),
+    LISTED("Listed"),
     DRAFT("Draft"),
     PUBLISHED("Published");
 
+    fun isListed(): Boolean = this == LISTED || this == PUBLISHED
+
     companion object {
         fun fromString(raw: String): AppStatus =
-            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: DRAFT
+            entries.firstOrNull {
+                it.name.equals(raw, ignoreCase = true) || it.label.equals(raw, ignoreCase = true)
+            } ?: NOT_LISTED
+    }
+}
+
+enum class ListingPlan(
+    val displayName: String,
+    val costSparks: Int,
+    val maxTesters: Int,
+    val durationDays: Int
+) {
+    FREE("Standard", 220, 12, 14),
+    BASIC("Basic", 0, 12, 14),
+    PREMIUM("Premium", 0, 20, 30);
+
+    companion object {
+        fun fromString(raw: String): ListingPlan =
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: FREE
     }
 }
 
@@ -63,13 +85,18 @@ enum class TrustLevel(val label: String, val minScore: Int) {
 }
 
 enum class NotificationType(val label: String) {
-    NEW_PACK("New Pack"),
-    PACK_MEMBERSHIP("Pack Membership"),
-    PACK_STARTING("Pack Starting"),
+    NEW_PACK("New Group"),
+    PACK_MEMBERSHIP("Group Membership"),
+    PACK_STARTING("Group Starting"),
+    PACK_STARTED("Pack Started!"),
     DAILY_REMINDER("Daily Check-in"),
     NEW_FEEDBACK("New Feedback"),
-    PACK_COMPLETED("Pack Completed"),
-    SECURITY_UPDATE("Account Security");
+    PACK_COMPLETED("Group Completed"),
+    SECURITY_UPDATE("Account Security"),
+    SPARKS_EARNED("Coins Earned"),
+    NEW_TESTER("New Tester!"),
+    UNINSTALL_WARNING("Uninstall Warning"),
+    GROUP_KICK_VIOLATION("Group Rule Alert");
 
     companion object {
         fun fromString(raw: String): NotificationType =
@@ -113,6 +140,12 @@ data class UserAccount(
     val totalCheckInsCount: Int = 0,
     val fcmToken: String = "",
     val notificationsEnabled: Boolean = true,
+    val onboardingComplete: Boolean = false,
+    val verifiedCleanDeveloper: Boolean = false,
+    val uninstallWarningsCount: Int = 0,
+    val earlyUninstallWarningActive: Boolean = false,
+    val warningMessage: String = "",
+    val warningDeadlineAt: Timestamp? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
@@ -129,6 +162,7 @@ data class PublicProfile(
     val trustLevel: String = TrustLevel.NEWCOMER.name,
     val packsJoinedCount: Int = 0,
     val completedPacksCount: Int = 0,
+    val verifiedCleanDeveloper: Boolean = false,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
@@ -147,9 +181,47 @@ data class SubmittedApp(
     val testingInstructions: String = "",
     val testingContact: String = "",
     val iconBase64: String = "",
-    val status: String = AppStatus.DRAFT.name,
+    val iconUrl: String = "",
+    val requiresTestLogin: Boolean = false,
+    val testLoginEmail: String = "",
+    val testLoginPassword: String = "",
+    val playConsoleSetupCompleted: Boolean = false,
+    val listingPlan: String = "FREE",
+    val targetTesters: Int = 12,
+    val testedByUids: List<String> = emptyList(),
+    val listedAt: Timestamp? = null,
+    val expiresAt: Timestamp? = null,
+    val status: String = AppStatus.NOT_LISTED.name,
     val volunteersCount: Int = 0,
     val testingActivityCount: Int = 0,
+    val ownerVerifiedClean: Boolean = false,
+    val warningBannerMessage: String = "",
+    val warningIssuedAt: Timestamp? = null,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class InstallVerification(
+    @DocumentId val id: String = "",
+    val appId: String = "",
+    val appName: String = "",
+    val packageName: String = "",
+    val appOwnerId: String = "",
+    val testerUid: String = "",
+    val testerName: String = "",
+    val source: String = "HOME",
+    val packId: String = "",
+    val step1Installed: Boolean = false,
+    val step2Active40s: Boolean = false,
+    val step2Active30s: Boolean = false,
+    val step3ReviewConfirmed: Boolean = false,
+    val coinsAwarded: Int = 0,
+    val status: String = "PENDING",
+    val verifiedAt: Timestamp? = null,
+    val windowEndsAt: Timestamp? = null,
+    val uninstalledDetectedAt: Timestamp? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
@@ -166,12 +238,14 @@ data class TestingPack(
     val playStoreUrl: String = "",
     val testingInstructions: String = "",
     val title: String = "",
-    val targetTesters: Int = 12,
+    val targetTesters: Int = 16,
     val joinedCount: Int = 1,
     val durationDays: Int = 14,
+    val entryCostSparks: Int = 80,
     val status: String = PackStatus.WAITING_FOR_MEMBERS.name,
     val memberUids: List<String> = emptyList(),
     val totalCheckIns: Int = 0,
+    val testingStartsAt: Timestamp? = null,
     val startDate: Timestamp? = null,
     val endDate: Timestamp? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
@@ -186,6 +260,13 @@ data class PackMember(
     val userId: String = "",
     val displayName: String = "",
     val avatarUrl: String = "",
+    val appId: String = "",
+    val appName: String = "",
+    val developerName: String = "",
+    val appIconBase64: String = "",
+    val appIconUrl: String = "",
+    val playStoreUrl: String = "",
+    val installedAppIds: List<String> = emptyList(),
     val role: String = "TESTER",
     val status: String = "ACTIVE",
     val checkInsCompleted: Int = 0,
@@ -236,6 +317,7 @@ data class AppNotification(
     val title: String = "",
     val body: String = "",
     val relatedId: String = "",
+    val sparksAmount: Int = 0,
     val readFlag: Boolean = false,
     @ServerTimestamp val createdAt: Timestamp? = null
 )
@@ -314,4 +396,13 @@ data class BlockedUser(
     val blockedUserName: String = "",
     val reason: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class AppStats(
+    @DocumentId val id: String = "appStats",
+    val totalUsers: Int = 0,
+    val totalListedApps: Int = 0,
+    @ServerTimestamp val updatedAt: Timestamp? = null
 )

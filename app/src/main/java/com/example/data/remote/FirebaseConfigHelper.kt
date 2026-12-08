@@ -5,6 +5,8 @@ import com.example.R
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreSettings
+import com.google.firebase.firestore.PersistentCacheSettings
 
 data class FirebaseConfigStatus(
     val hasFirebaseApp: Boolean,
@@ -18,6 +20,8 @@ data class FirebaseConfigStatus(
 }
 
 object FirebaseConfigHelper {
+    private const val CACHE_SIZE_BYTES = 50L * 1024L * 1024L // 50 MB offline cache
+    private val configuredDbs = mutableSetOf<String>()
 
     fun isPlaceholderValue(value: String?): Boolean {
         val trimmed = value?.trim().orEmpty()
@@ -122,10 +126,26 @@ object FirebaseConfigHelper {
         val appContext = context.applicationContext
         ensureInitialized(appContext)
         val dbId = readStringResource(appContext, "firestore_database_id")?.trim().orEmpty()
-        return if (dbId.isNotEmpty() && dbId != "(default)") {
-            FirebaseFirestore.getInstance(dbId)
+        val key = if (dbId.isNotEmpty() && dbId != "(default)") dbId else "(default)"
+        val instance = if (key != "(default)") {
+            FirebaseFirestore.getInstance(key)
         } else {
             FirebaseFirestore.getInstance()
         }
+        synchronized(configuredDbs) {
+            if (key !in configuredDbs) {
+                runCatching {
+                    instance.firestoreSettings = FirebaseFirestoreSettings.Builder()
+                        .setLocalCacheSettings(
+                            PersistentCacheSettings.newBuilder()
+                                .setSizeBytes(CACHE_SIZE_BYTES)
+                                .build()
+                        )
+                        .build()
+                }
+                configuredDbs.add(key)
+            }
+        }
+        return instance
     }
 }

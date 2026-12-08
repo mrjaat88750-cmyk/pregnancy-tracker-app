@@ -8,9 +8,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +23,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -29,6 +33,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
@@ -62,15 +68,19 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.auth.GoogleSignInHelper
+import com.example.ui.i18n.LocalAppStrings
+import com.example.ui.i18n.appStringsForCode
 import com.example.ui.theme.ElectricPurple
 import com.example.ui.theme.RoyalBlue
 import com.example.ui.theme.SoftCyan
+import com.example.util.WorldLanguages
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -78,6 +88,7 @@ import kotlinx.coroutines.launch
 fun SplashScreen(
     onSplashFinished: () -> Unit
 ) {
+    val s = LocalAppStrings.current
     var visible by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (visible) 1f else 0.85f,
@@ -122,7 +133,7 @@ fun SplashScreen(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_testcircle_logo),
-                    contentDescription = "TestCircle Logo",
+                    contentDescription = s.appName,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(12.dp),
@@ -131,13 +142,13 @@ fun SplashScreen(
             }
             Spacer(modifier = Modifier.height(24.dp))
             Text(
-                text = "TestCircle",
+                text = s.appName,
                 style = MaterialTheme.typography.displayLarge,
                 color = Color.White
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Find Testers. Test Together. Build Better.",
+                text = s.appTagline,
                 style = MaterialTheme.typography.titleMedium,
                 color = Color.White.copy(alpha = 0.9f),
                 textAlign = TextAlign.Center
@@ -162,21 +173,22 @@ private data class OnboardingPage(
 fun OnboardingScreen(
     onComplete: () -> Unit
 ) {
-    val pages = remember {
+    val s = LocalAppStrings.current
+    val pages = remember(s) {
         listOf(
             OnboardingPage(
-                title = "Discover Real Android Apps",
-                description = "Browse apps shared by fellow Android developers, inspect testing instructions, and volunteer for genuine hands-on testing.",
+                title = s.onboardingPage1Title,
+                description = s.onboardingPage1Desc,
                 imageRes = R.drawable.img_onboarding_discover
             ),
             OnboardingPage(
-                title = "12-Tester, 14-Day Testing Packs",
-                description = "Join structured 12-member Testing Packs with daily check-ins, clear 14-day timelines, and constructive feedback exchange.",
+                title = s.onboardingPage2Title,
+                description = s.onboardingPage2Desc,
                 imageRes = R.drawable.img_onboarding_pack
             ),
             OnboardingPage(
-                title = "Honest Feedback, Zero Fake Reviews",
-                description = "Earn virtual Sparks and build your Trust Score through genuine participation — never for Play Store star ratings or paid reviews.",
+                title = s.onboardingPage3Title,
+                description = s.onboardingPage3Desc,
                 imageRes = R.drawable.img_testcircle_logo
             )
         )
@@ -200,7 +212,7 @@ fun OnboardingScreen(
                 onClick = onComplete,
                 modifier = Modifier.testTag("onboarding_skip_button")
             ) {
-                Text("Skip")
+                Text(s.skipBtn)
             }
         }
 
@@ -285,7 +297,7 @@ fun OnboardingScreen(
             shape = RoundedCornerShape(16.dp)
         ) {
             Text(
-                text = if (pagerState.currentPage == pages.lastIndex) "Get Started" else "Continue",
+                text = if (pagerState.currentPage == pages.lastIndex) s.getStartedBtn else s.continueBtn,
                 style = MaterialTheme.typography.labelLarge
             )
         }
@@ -298,6 +310,7 @@ fun AuthScreen(
     onOpenPrivacyPolicy: () -> Unit = {},
     onOpenTerms: () -> Unit = {}
 ) {
+    val s = LocalAppStrings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
@@ -345,7 +358,7 @@ fun AuthScreen(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_testcircle_logo),
-                    contentDescription = "TestCircle emblem",
+                    contentDescription = s.appName,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(12.dp)
@@ -353,13 +366,13 @@ fun AuthScreen(
             }
             Spacer(modifier = Modifier.height(20.dp))
             Text(
-                text = "Welcome to TestCircle",
+                text = s.welcomeTitle,
                 style = MaterialTheme.typography.headlineLarge,
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Find Testers. Test Together. Build Better.",
+                text = s.appTagline,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Center
@@ -375,20 +388,20 @@ fun AuthScreen(
                 Column(modifier = Modifier.padding(20.dp)) {
                     AuthFeatureRow(
                         icon = Icons.Default.VerifiedUser,
-                        title = "Verified Google Identity",
-                        subtitle = "No passwords to manage. One account per developer keeps Testing Packs authentic."
+                        title = s.authFeature1Title,
+                        subtitle = s.authFeature1Desc
                     )
                     Spacer(modifier = Modifier.height(14.dp))
                     AuthFeatureRow(
                         icon = Icons.Default.CheckCircle,
-                        title = "Structured 14-Day Packs",
-                        subtitle = "Collaborate with 12 volunteer testers using transparent timelines and real feedback."
+                        title = s.authFeature2Title,
+                        subtitle = s.authFeature2Desc
                     )
                     Spacer(modifier = Modifier.height(14.dp))
                     AuthFeatureRow(
                         icon = Icons.Default.Security,
-                        title = "Play Policy Compliant",
-                        subtitle = "Genuine volunteer testing only — never paid reviews or artificial star ratings."
+                        title = s.authFeature3Title,
+                        subtitle = s.authFeature3Desc
                     )
                 }
             }
@@ -448,10 +461,10 @@ fun AuthScreen(
                         strokeWidth = 2.dp
                     )
                     Spacer(modifier = Modifier.width(12.dp))
-                    Text("Signing in...")
+                    Text(s.signingIn)
                 } else {
                     Text(
-                        text = "Continue with Google",
+                        text = s.signInWithGoogle,
                         style = MaterialTheme.typography.labelLarge
                     )
                 }
@@ -463,15 +476,15 @@ fun AuthScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(onClick = onOpenPrivacyPolicy) {
-                    Text("Privacy Policy")
+                    Text(s.privacyPolicy)
                 }
                 Text("•", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = onOpenTerms) {
-                    Text("Terms & Conditions")
+                    Text(s.termsAndConditions)
                 }
             }
             Text(
-                text = "Community participation requires age 18+ confirmation.",
+                text = s.ageRequirementNote,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -523,8 +536,9 @@ fun ProfileSetupScreen(
     onOpenPrivacyPolicy: () -> Unit,
     onOpenTerms: () -> Unit
 ) {
+    val s = LocalAppStrings.current
     val scope = rememberCoroutineScope()
-    var displayName by remember { mutableStateOf(initialName.ifBlank { "Android Developer" }) }
+    var displayName by remember { mutableStateOf(initialName.ifBlank { s.defaultDeveloperName }) }
     var bio by remember { mutableStateOf("") }
     var ageConfirmed by remember { mutableStateOf(false) }
     var privacyAccepted by remember { mutableStateOf(false) }
@@ -542,12 +556,12 @@ fun ProfileSetupScreen(
     ) {
         Column(modifier = Modifier.widthIn(max = 560.dp)) {
             Text(
-                text = "Complete Your Community Profile",
+                text = s.completeProfileTitle,
                 style = MaterialTheme.typography.headlineMedium
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Signed in as $email",
+                text = String.format(s.signedInAsFormat, email),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -562,7 +576,7 @@ fun ProfileSetupScreen(
                     OutlinedTextField(
                         value = displayName,
                         onValueChange = { displayName = it },
-                        label = { Text("Community Display Name *") },
+                        label = { Text(s.displayNameLabel) },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -572,8 +586,8 @@ fun ProfileSetupScreen(
                     OutlinedTextField(
                         value = bio,
                         onValueChange = { bio = it },
-                        label = { Text("Developer / Tester Bio (optional)") },
-                        placeholder = { Text("e.g., Indie Kotlin developer testing Compose & productivity apps") },
+                        label = { Text(s.bioLabel) },
+                        placeholder = { Text(s.bioPlaceholder) },
                         minLines = 3,
                         maxLines = 4,
                         modifier = Modifier
@@ -592,7 +606,7 @@ fun ProfileSetupScreen(
                             modifier = Modifier.testTag("setup_age_checkbox")
                         )
                         Text(
-                            text = "I confirm that I am at least 18 years old and eligible to participate in the TestCircle community.",
+                            text = s.ageConfirmCheckbox,
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.weight(1f)
                         )
@@ -611,12 +625,12 @@ fun ProfileSetupScreen(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "I agree to the TestCircle Privacy Policy, Terms & Conditions, and Community Guidelines.",
+                                text = s.privacyConfirmCheckbox,
                                 style = MaterialTheme.typography.bodySmall
                             )
                             Row {
-                                TextButton(onClick = onOpenPrivacyPolicy) { Text("Privacy Policy") }
-                                TextButton(onClick = onOpenTerms) { Text("Terms") }
+                                TextButton(onClick = onOpenPrivacyPolicy) { Text(s.privacyShortLink) }
+                                TextButton(onClick = onOpenTerms) { Text(s.termsShortLink) }
                             }
                         }
                     }
@@ -648,7 +662,9 @@ fun ProfileSetupScreen(
                     scope.launch {
                         val result = onSubmitProfile(displayName, bio, ageConfirmed, privacyAccepted)
                         isSubmitting = false
-                        result.onFailure { errorMsg = it.localizedMessage ?: "Failed to save profile." }
+                        result.onFailure {
+                            errorMsg = com.example.data.remote.friendlyFirestoreMessage(it, s.failedSaveProfile)
+                        }
                     }
                 },
                 enabled = !isSubmitting && ageConfirmed && privacyAccepted && displayName.trim().length >= 2,
@@ -665,7 +681,7 @@ fun ProfileSetupScreen(
                         strokeWidth = 2.dp
                     )
                 } else {
-                    Text("Create TestCircle Profile")
+                    Text(s.createProfileBtn)
                 }
             }
 
@@ -675,7 +691,7 @@ fun ProfileSetupScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                Text("Use a Different Google Account")
+                Text(s.useDifferentAccountBtn)
             }
         }
     }
@@ -686,6 +702,7 @@ fun FirebaseSetupRequiredScreen(
     missingItems: List<String>,
     onRetryCheck: () -> Unit
 ) {
+    val s = LocalAppStrings.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -708,7 +725,7 @@ fun FirebaseSetupRequiredScreen(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_testcircle_logo),
-                    contentDescription = "TestCircle Logo",
+                    contentDescription = s.appName,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(10.dp)
@@ -716,13 +733,13 @@ fun FirebaseSetupRequiredScreen(
             }
             Spacer(modifier = Modifier.height(20.dp))
             Text(
-                text = "Firebase Setup Required",
+                text = s.firebaseSetupTitle,
                 style = MaterialTheme.typography.headlineMedium,
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "TestCircle requires an active Firebase configuration to enable Google Sign-In and Cloud Firestore.",
+                text = s.firebaseSetupSubtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -738,7 +755,7 @@ fun FirebaseSetupRequiredScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "Missing Configuration",
+                        text = s.missingConfigTitle,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -751,11 +768,7 @@ fun FirebaseSetupRequiredScreen(
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Setup Steps:\n" +
-                            "1. Create or open your Firebase project in the Firebase Console.\n" +
-                            "2. Register Android package ${com.example.BuildConfig.APPLICATION_ID} with your debug/release SHA-1.\n" +
-                            "3. Enable Google Sign-In under Authentication and create Cloud Firestore.\n" +
-                            "4. Download google-services.json into app/google-services.json and rebuild.",
+                        text = String.format(s.firebaseSetupStepsText, com.example.BuildConfig.APPLICATION_ID),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -770,9 +783,187 @@ fun FirebaseSetupRequiredScreen(
                     .testTag("firebase_retry_button"),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                Text("Recheck Firebase Configuration")
+                Text(s.recheckFirebaseBtn)
             }
         }
     }
 }
+
+@Composable
+fun LanguageSelectionScreen(
+    initialLanguageCode: String = "en",
+    onLanguageSelected: (String) -> Unit,
+    onBackClick: (() -> Unit)? = null
+) {
+    val context = LocalContext.current
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedCode by remember(initialLanguageCode) { mutableStateOf(initialLanguageCode.ifBlank { "en" }) }
+    val s = remember(selectedCode) { appStringsForCode(selectedCode) }
+    val filteredLanguages = remember(searchQuery) {
+        val q = searchQuery.trim().lowercase()
+        if (q.isEmpty()) {
+            WorldLanguages.all
+        } else {
+            WorldLanguages.all.filter { lang ->
+                lang.englishName.lowercase().contains(q) ||
+                    lang.nativeName.lowercase().contains(q) ||
+                    lang.code.lowercase().contains(q)
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .systemBarsPadding()
+            .padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 560.dp)
+                .fillMaxSize()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Language,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            text = s.chooseLanguageTitle,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = s.chooseLanguageSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                if (onBackClick != null) {
+                    TextButton(onClick = onBackClick) {
+                        Text(s.close)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text(s.searchLanguageHint) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("language_search_input")
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(filteredLanguages, key = { it.code }) { lang ->
+                    val isSelected = selectedCode.equals(lang.code, ignoreCase = true)
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { selectedCode = lang.code }
+                            .testTag("lang_item_${lang.code}"),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isSelected) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            }
+                        ),
+                        border = BorderStroke(
+                            width = if (isSelected) 2.dp else 1.dp,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant
+                            }
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = lang.nativeName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "${lang.englishName} (${lang.code.uppercase()})",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = s.selected,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Button(
+                onClick = {
+                    onLanguageSelected(selectedCode)
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .testTag("language_continue_button"),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Text(
+                    text = if (onBackClick != null) s.applyLanguageBtn else s.continueBtn,
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+    }
+}
+
+
 

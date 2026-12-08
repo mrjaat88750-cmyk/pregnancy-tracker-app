@@ -1,0 +1,28 @@
+<resources>
+    <string name="nav_home">ホーム</string>
+    <string name="nav_packs">グループ</string>
+    <string name="nav_my_apps">マイアプリ</string>
+    <string name="nav_profile">プロフィール</string>
+    <string name="choose_language_title">言語を選択</string>
+    <string name="choose_language_subtitle">TestCircleで使用する言語を選択してください</string>
+    <string name="search_language_hint">言語を検索...</string>
+    <string name="continue_button">次へ</string>
+    <string name="change_language">言語を変更</string>
+    <string name="apply_language">言語を適用</string>
+    <string name="welcome_title">TestCircleへようこそ</string>
+    <string name="sign_in_with_google">Googleで続行</string>
+    <string name="quick_apps_title">クイックアプリ</string>
+    <string name="quick_apps_subtitle">仲間の開発者のアプリをテストしてコインを獲得しましょう！</string>
+    <string name="search_apps_hint">アプリを検索</string>
+    <string name="already_tested">テスト済み ✓</string>
+    <string name="test_now">今すぐテスト</string>
+    <string name="groups_title">グループ</string>
+    <string name="groups_subtitle">16人の開発者 × 14日間の相互テスト</string>
+    <string name="join_group_tab">グループに参加</string>
+    <string name="my_groups_tab">参加中のグループ</string>
+    <string name="leave_group">グループを退出</string>
+    <string name="my_apps_title">マイアプリ</string>
+    <string name="profile_title">プロフィール</string>
+    <string name="logout">ログアウト</string>
+    <string name="settings_title">設定</string>
+</resources>

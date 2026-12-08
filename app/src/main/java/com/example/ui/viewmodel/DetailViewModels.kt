@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.PreferencesManager
 import com.example.data.local.UserPreferences
+import com.example.data.local.db.TestCircleDao
 import com.example.data.model.ChatMessage
 import com.example.data.model.ChatRoom
 import com.example.data.model.DailyCheckIn
@@ -16,10 +17,13 @@ import com.example.data.repository.AppRepository
 import com.example.data.repository.CommunityRepository
 import com.example.data.repository.PackRepository
 import com.example.data.repository.UserRepository
+import com.google.firebase.Timestamp
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.Date
 
 class AppDetailViewModel(
     private val appId: String,
@@ -37,7 +41,8 @@ class AppDetailViewModel(
 class PackDetailViewModel(
     private val packId: String,
     private val currentUserId: String,
-    private val packRepository: PackRepository
+    private val packRepository: PackRepository,
+    private val localDao: TestCircleDao? = null
 ) : ViewModel() {
     val pack: StateFlow<UiState<TestingPack?>> =
         packRepository.observePack(packId)
@@ -47,9 +52,34 @@ class PackDetailViewModel(
         packRepository.observePackMembers(packId)
             .asUiStateFlow(viewModelScope, "PackDetailVM", "Failed to load pack members")
 
-    val userCheckIns: StateFlow<UiState<List<DailyCheckIn>>> =
-        packRepository.observeUserPackCheckIns(packId, currentUserId)
-            .asUiStateFlow(viewModelScope, "PackDetailVM", "Failed to load check-in timeline")
+    val userCheckIns: StateFlow<UiState<List<DailyCheckIn>>> = run {
+        val cloudFlow = packRepository.observeUserPackCheckIns(packId, currentUserId)
+        val localFlow = localDao?.observeCheckInsForPack(currentUserId, packId)
+        if (localFlow != null) {
+            combine(cloudFlow, localFlow) { cloudList, localList ->
+                val mappedLocal = localList.map { entity ->
+                    DailyCheckIn(
+                        id = entity.id,
+                        packId = entity.packId,
+                        appId = entity.appId,
+                        userId = entity.userId,
+                        dayNumber = entity.dayNumber,
+                        voluntaryParticipationConfirmed = true,
+                        functionalityNotes = entity.functionalityNotes,
+                        usabilityFeedback = entity.usabilityFeedback,
+                        bugsEncountered = entity.bugsEncountered,
+                        suggestions = entity.suggestions,
+                        createdAt = Timestamp(Date(entity.createdAtMillis))
+                    )
+                }
+                (cloudList + mappedLocal)
+                    .distinctBy { it.dayNumber }
+                    .sortedBy { it.dayNumber }
+            }
+        } else {
+            cloudFlow
+        }
+    }.asUiStateFlow(viewModelScope, "PackDetailVM", "Failed to load check-in timeline")
 
     suspend fun joinPack(displayName: String, avatarUrl: String): Result<Boolean> =
         packRepository.joinTestingPack(packId, displayName, avatarUrl)

@@ -53,6 +53,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -77,7 +79,6 @@ import com.example.data.model.ChatRoom
 import com.example.data.model.NotificationType
 import com.example.data.model.PackMember
 import com.example.data.model.PublicProfile
-import com.example.data.model.ReportTargetType
 import com.example.data.model.SparksTransaction
 import com.example.data.model.TrustHistoryEntry
 import com.example.data.model.TrustLevel
@@ -90,6 +91,9 @@ import com.example.ui.components.LoadingStateView
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.TestCircleTopBar
 import com.example.ui.components.UserAvatar
+import com.example.ui.components.VerifiedCleanDeveloperBadge
+import com.example.ui.i18n.LocalAppStrings
+import com.example.ui.i18n.LocalLocalizedExtras
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.AmberWarning
 import com.example.ui.theme.ElectricPurple
@@ -100,8 +104,10 @@ import com.example.ui.theme.RoseDanger
 import com.example.ui.theme.RoyalBlue
 import com.example.ui.theme.SoftCyan
 import com.example.ui.viewmodel.UiState
+import com.example.util.AppVerificationHelper
 import com.example.util.DateTimeUtils
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 @Composable
 fun SparksHistoryScreen(
@@ -109,12 +115,13 @@ fun SparksHistoryScreen(
     sparksState: UiState<List<SparksTransaction>>,
     onBackClick: () -> Unit
 ) {
+    val s = LocalAppStrings.current
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        TestCircleTopBar(title = "Sparks Balance & History", onBackClick = onBackClick)
+        TestCircleTopBar(title = s.sparksBalanceHistoryTitle, onBackClick = onBackClick)
 
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
@@ -125,26 +132,36 @@ fun SparksHistoryScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             Icons.Default.Bolt,
-                            contentDescription = "Sparks",
+                            contentDescription = s.coinsLabel,
                             tint = Color.White,
                             modifier = Modifier.size(28.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Available Sparks",
+                            text = s.availableSparksLabel,
                             style = MaterialTheme.typography.titleMedium,
                             color = Color.White.copy(alpha = 0.9f)
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
+                    val isAdmin = AppVerificationHelper.isAdminEmail(userAccount.email)
                     Text(
-                        text = "${userAccount.sparksBalance} Sparks",
+                        text = s.coinsDisplay(userAccount.sparksBalance, userAccount.email),
                         style = MaterialTheme.typography.displayLarge,
                         color = Color.White
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "${userAccount.totalCheckInsCount} daily check-ins • ${userAccount.completedPacksCount} packs completed",
+                        text = if (isAdmin) {
+                            String.format(Locale.getDefault(), s.adminActiveSummaryFormat, userAccount.totalCheckInsCount)
+                        } else {
+                            String.format(
+                                Locale.getDefault(),
+                                s.userSparksSummaryFormat,
+                                userAccount.totalCheckInsCount,
+                                userAccount.completedPacksCount
+                            )
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.85f)
                     )
@@ -158,15 +175,13 @@ fun SparksHistoryScreen(
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(
-                            text = "About Sparks",
+                            text = s.aboutSparksTitle,
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "• Sparks are virtual community recognition points only.\n" +
-                                "• They have zero cash value and cannot be withdrawn, sold, or transferred.\n" +
-                                "• Sparks are earned solely for daily testing participation and constructive feedback — never for positive Play Store reviews or 5-star ratings.",
+                            text = s.aboutSparksBody,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
@@ -175,23 +190,27 @@ fun SparksHistoryScreen(
             }
 
             item {
-                Text("Earned Sparks Ledger", style = MaterialTheme.typography.titleLarge)
+                Text(s.earnedSparksLedgerTitle, style = MaterialTheme.typography.titleLarge)
             }
 
             when (sparksState) {
-                is UiState.Loading -> item { LoadingStateView("Loading Sparks ledger...") }
+                is UiState.Loading -> item { LoadingStateView(s.loadingSparksLedger) }
                 is UiState.Error -> item { ErrorStateView(sparksState.message) }
                 is UiState.Success -> {
                     if (sparksState.data.isEmpty()) {
                         item {
                             EmptyStateView(
                                 icon = Icons.Default.Bolt,
-                                title = "No Sparks Transactions Yet",
-                                subtitle = "Complete daily check-ins in an active Testing Pack to earn virtual Sparks."
+                                title = s.noSparksTxTitle,
+                                subtitle = s.noSparksTxSubtitle
                             )
                         }
                     } else {
                         items(sparksState.data, key = { it.id }) { tx ->
+                            val isEarn = tx.type == "EARN" && tx.amount >= 0
+                            val badgeBg = if (isEarn) EmeraldContainer else AmberContainer
+                            val badgeFg = if (isEarn) EmeraldSuccess else AmberWarning
+                            val amountLabel = if (isEarn) "+${tx.amount}" else "${tx.amount}"
                             Card(
                                 shape = RoundedCornerShape(16.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -205,15 +224,15 @@ fun SparksHistoryScreen(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(40.dp)
+                                            .size(44.dp)
                                             .clip(CircleShape)
-                                            .background(EmeraldContainer),
+                                            .background(badgeBg),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
-                                            text = "+${tx.amount}",
+                                            text = amountLabel,
                                             style = MaterialTheme.typography.labelLarge,
-                                            color = EmeraldSuccess,
+                                            color = badgeFg,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
@@ -221,7 +240,7 @@ fun SparksHistoryScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(tx.description, style = MaterialTheme.typography.titleSmall)
                                         Text(
-                                            text = "${tx.reason.replace('_', ' ')} • ${DateTimeUtils.formatDateTime(tx.createdAt)}",
+                                            text = "${LocalLocalizedExtras.current.txReasonLabel(tx.reason)} • ${DateTimeUtils.formatDateTime(tx.createdAt)}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -242,13 +261,14 @@ fun TrustScoreScreen(
     trustHistoryState: UiState<List<TrustHistoryEntry>>,
     onBackClick: () -> Unit
 ) {
+    val s = LocalAppStrings.current
     val level = TrustLevel.fromString(userAccount.trustLevel)
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        TestCircleTopBar(title = "Trust Score & Reliability", onBackClick = onBackClick)
+        TestCircleTopBar(title = s.trustScoreScreenTitle, onBackClick = onBackClick)
 
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
@@ -263,7 +283,7 @@ fun TrustScoreScreen(
                     ) {
                         Column {
                             Text(
-                                text = "Current Trust Score",
+                                text = s.currentTrustScoreLabel,
                                 style = MaterialTheme.typography.labelLarge,
                                 color = Color.White.copy(alpha = 0.85f)
                             )
@@ -278,7 +298,7 @@ fun TrustScoreScreen(
                             shape = RoundedCornerShape(14.dp)
                         ) {
                             Text(
-                                text = level.label,
+                                text = s.trustLevelLabel(level),
                                 color = Color.White,
                                 style = MaterialTheme.typography.labelLarge,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -297,7 +317,12 @@ fun TrustScoreScreen(
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "${userAccount.completedPacksCount} completed packs • ${userAccount.packsJoinedCount} packs joined",
+                        text = String.format(
+                            Locale.getDefault(),
+                            s.packsStatsFormat,
+                            userAccount.completedPacksCount,
+                            userAccount.packsJoinedCount
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.9f)
                     )
@@ -311,30 +336,28 @@ fun TrustScoreScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Transparent Scoring Rules", style = MaterialTheme.typography.titleMedium)
-                        Text("• Verified Google Sign-In starts at 50 (Newcomer).", style = MaterialTheme.typography.bodySmall)
-                        Text("• Verified Daily Check-in: +2 Trust Score (capped once per day per pack).", style = MaterialTheme.typography.bodySmall)
-                        Text("• Completing a full 14-day Testing Pack: +5 bonus Trust Score.", style = MaterialTheme.typography.bodySmall)
-                        Text("• Leaving an active pack early: -5 Trust Score.", style = MaterialTheme.typography.bodySmall)
-                        Text("• Levels: Reliable (60+), Trusted (75+), Circle Guardian (90+).", style = MaterialTheme.typography.bodySmall)
+                        Text(s.scoringRulesTitle, style = MaterialTheme.typography.titleMedium)
+                        s.scoringRulesList.forEach { rule ->
+                            Text(rule, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
 
             item {
-                Text("Trust History", style = MaterialTheme.typography.titleLarge)
+                Text(s.trustHistoryTitle, style = MaterialTheme.typography.titleLarge)
             }
 
             when (trustHistoryState) {
-                is UiState.Loading -> item { LoadingStateView("Loading Trust Score history...") }
+                is UiState.Loading -> item { LoadingStateView(s.loadingTrustHistory) }
                 is UiState.Error -> item { ErrorStateView(trustHistoryState.message) }
                 is UiState.Success -> {
                     if (trustHistoryState.data.isEmpty()) {
                         item {
                             EmptyStateView(
                                 icon = Icons.Default.Shield,
-                                title = "No Trust Events Yet",
-                                subtitle = "Your verified participation milestones will appear here."
+                                title = s.noTrustEventsTitle,
+                                subtitle = s.noTrustEventsSubtitle
                             )
                         }
                     } else {
@@ -360,7 +383,12 @@ fun TrustScoreScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(entry.description, style = MaterialTheme.typography.titleSmall)
                                         Text(
-                                            text = "Score: ${entry.newScore} • ${DateTimeUtils.formatDateTime(entry.createdAt)}",
+                                            text = String.format(
+                                                Locale.getDefault(),
+                                                s.scorePrefixFormat,
+                                                entry.newScore,
+                                                DateTimeUtils.formatDateTime(entry.createdAt)
+                                            ),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -383,7 +411,9 @@ fun NotificationsScreen(
     onMarkAllRead: (List<String>) -> Unit,
     onNavigateRelated: (NotificationType, String) -> Unit
 ) {
+    val s = LocalAppStrings.current
     val context = LocalContext.current
+    var selectedFilterKey by remember { mutableStateOf("All") }
     var hasNotifPermission by remember {
         mutableStateOf(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -405,19 +435,57 @@ fun NotificationsScreen(
         val unreadIds = list.filter { !it.readFlag }.map { it.id }
 
         TestCircleTopBar(
-            title = "Notifications",
+            title = s.notificationsLabel,
             onBackClick = onBackClick,
             actions = {
                 if (unreadIds.isNotEmpty()) {
-                    IconButton(
+                    TextButton(
                         onClick = { onMarkAllRead(unreadIds) },
                         modifier = Modifier.testTag("mark_all_notifications_read")
                     ) {
-                        Icon(Icons.Default.DoneAll, contentDescription = "Mark all read")
+                        Icon(Icons.Default.DoneAll, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(s.markAllReadBtn)
                     }
                 }
             }
         )
+
+        val filterTabs = listOf(
+            "All" to s.notifFilterAll,
+            "Sparks" to s.notifFilterSparks,
+            "Groups" to s.notifFilterGroups
+        )
+        TabRow(
+            selectedTabIndex = filterTabs.indexOfFirst { it.first == selectedFilterKey }.coerceAtLeast(0)
+        ) {
+            filterTabs.forEach { (key, displayLabel) ->
+                val count = when (key) {
+                    "Sparks" -> list.count { NotificationType.fromString(it.type) == NotificationType.SPARKS_EARNED }
+                    "Groups" -> list.count {
+                        NotificationType.fromString(it.type) in setOf(
+                            NotificationType.NEW_PACK,
+                            NotificationType.PACK_MEMBERSHIP,
+                            NotificationType.PACK_STARTING,
+                            NotificationType.PACK_STARTED,
+                            NotificationType.PACK_COMPLETED,
+                            NotificationType.DAILY_REMINDER,
+                            NotificationType.NEW_TESTER,
+                            NotificationType.GROUP_KICK_VIOLATION
+                        )
+                    }
+                    else -> list.size
+                }
+                Tab(
+                    selected = selectedFilterKey == key,
+                    onClick = { selectedFilterKey = key },
+                    text = {
+                        Text(if (count > 0) "$displayLabel ($count)" else displayLabel)
+                    },
+                    modifier = Modifier.testTag("notifications_filter_$key")
+                )
+            }
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotifPermission) {
             Surface(
@@ -432,7 +500,7 @@ fun NotificationsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Enable push notifications for daily check-in reminders and pack updates.",
+                        text = s.enablePushPrompt,
                         style = MaterialTheme.typography.bodySmall,
                         color = AmberWarning,
                         modifier = Modifier.weight(1f)
@@ -440,22 +508,45 @@ fun NotificationsScreen(
                     TextButton(
                         onClick = { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
                     ) {
-                        Text("Allow")
+                        Text(s.allowBtn)
                     }
                 }
             }
         }
 
         when (notificationsState) {
-            is UiState.Loading -> LoadingStateView("Loading notifications...")
+            is UiState.Loading -> LoadingStateView(s.loadingNotifications)
             is UiState.Error -> Box(Modifier.padding(16.dp)) { ErrorStateView(notificationsState.message) }
             is UiState.Success -> {
-                if (list.isEmpty()) {
+                val filteredList = list.filter { notif ->
+                    val type = NotificationType.fromString(notif.type)
+                    when (selectedFilterKey) {
+                        "Sparks" -> type == NotificationType.SPARKS_EARNED
+                        "Groups" -> type in setOf(
+                            NotificationType.NEW_PACK,
+                            NotificationType.PACK_MEMBERSHIP,
+                            NotificationType.PACK_STARTING,
+                            NotificationType.PACK_STARTED,
+                            NotificationType.PACK_COMPLETED,
+                            NotificationType.DAILY_REMINDER,
+                            NotificationType.NEW_TESTER,
+                            NotificationType.GROUP_KICK_VIOLATION
+                        )
+                        else -> true
+                    }
+                }
+
+                if (filteredList.isEmpty()) {
+                    val activeTabLabel = filterTabs.firstOrNull { it.first == selectedFilterKey }?.second ?: selectedFilterKey
                     Box(Modifier.padding(16.dp)) {
                         EmptyStateView(
                             icon = Icons.Default.Notifications,
-                            title = "All Caught Up",
-                            subtitle = "Pack updates, feedback alerts, and daily testing reminders will appear here."
+                            title = s.allCaughtUpTitle,
+                            subtitle = if (selectedFilterKey == "All") {
+                                s.allCaughtUpAllSubtitle
+                            } else {
+                                String.format(Locale.getDefault(), s.allCaughtUpFilterFormat, activeTabLabel)
+                            }
                         )
                     }
                 } else {
@@ -463,23 +554,44 @@ fun NotificationsScreen(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        items(list, key = { it.id }) { notif ->
+                        items(filteredList, key = { it.id }) { notif ->
                             val type = NotificationType.fromString(notif.type)
+                            val isWarningOrKick = type == NotificationType.UNINSTALL_WARNING ||
+                                type == NotificationType.GROUP_KICK_VIOLATION
+                            val isSparks = type == NotificationType.SPARKS_EARNED || notif.sparksAmount > 0
+                            val isGroupAlert = type in setOf(
+                                NotificationType.PACK_STARTED,
+                                NotificationType.PACK_STARTING,
+                                NotificationType.PACK_COMPLETED
+                            )
+                            val badgeBg = when {
+                                isWarningOrKick -> RoseContainer
+                                isSparks -> EmeraldContainer
+                                isGroupAlert -> MaterialTheme.colorScheme.primaryContainer
+                                type == NotificationType.NEW_TESTER -> AmberContainer
+                                else -> MaterialTheme.colorScheme.secondaryContainer
+                            }
+                            val badgeFg = when {
+                                isWarningOrKick -> RoseDanger
+                                isSparks -> EmeraldSuccess
+                                isGroupAlert -> MaterialTheme.colorScheme.primary
+                                type == NotificationType.NEW_TESTER -> AmberWarning
+                                else -> MaterialTheme.colorScheme.onSecondaryContainer
+                            }
+
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
                                         if (!notif.readFlag) onMarkRead(notif.id)
-                                        if (notif.relatedId.isNotBlank()) {
-                                            onNavigateRelated(type, notif.relatedId)
-                                        }
+                                        onNavigateRelated(type, notif.relatedId)
                                     },
                                 shape = RoundedCornerShape(16.dp),
                                 colors = CardDefaults.cardColors(
                                     containerColor = if (notif.readFlag) {
                                         MaterialTheme.colorScheme.surface
                                     } else {
-                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.30f)
                                     }
                                 ),
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -490,11 +602,23 @@ fun NotificationsScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        StatusBadge(
-                                            label = type.label,
-                                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                                        )
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            StatusBadge(
+                                                label = s.notificationTypeLabel(type),
+                                                containerColor = badgeBg,
+                                                contentColor = badgeFg
+                                            )
+                                            if (notif.sparksAmount > 0) {
+                                                StatusBadge(
+                                                    label = "+${notif.sparksAmount} ⚡",
+                                                    containerColor = EmeraldContainer,
+                                                    contentColor = EmeraldSuccess
+                                                )
+                                            }
+                                        }
                                         Text(
                                             text = DateTimeUtils.formatDateTime(notif.createdAt),
                                             style = MaterialTheme.typography.labelSmall,
@@ -535,6 +659,8 @@ fun PackChatScreen(
     onReportMessage: (String) -> Unit,
     onOpenMemberProfile: (String) -> Unit
 ) {
+    val s = LocalAppStrings.current
+    val extras = LocalLocalizedExtras.current
     val scope = rememberCoroutineScope()
     var messageInput by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
@@ -553,16 +679,19 @@ fun PackChatScreen(
             .imePadding()
     ) {
         TestCircleTopBar(
-            title = room?.title ?: "Pack Group Chat",
+            title = room?.title ?: s.packGroupChatTitle,
             onBackClick = onBackClick,
             actions = {
                 IconButton(onClick = { showMembersDialog = true }) {
-                    Icon(Icons.Default.Groups, contentDescription = "Pack Members")
+                    Icon(
+                        Icons.Default.Groups,
+                        contentDescription = String.format(Locale.getDefault(), s.packMembersCountFormat, members.size)
+                    )
                 }
                 IconButton(onClick = onToggleMute) {
                     Icon(
                         imageVector = if (isMuted) Icons.Default.NotificationsOff else Icons.Default.NotificationsActive,
-                        contentDescription = if (isMuted) "Unmute chat" else "Mute chat"
+                        contentDescription = if (isMuted) extras.unmuteChatDesc else extras.muteChatDesc
                     )
                 }
             }
@@ -579,8 +708,7 @@ fun PackChatScreen(
                 Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (isMuted) "Conversation muted • Text-only pack chat (no files/APKs)."
-                    else "Text-only pack chat • No images, files, or public contact sharing.",
+                    text = if (isMuted) s.chatMutedNotice else s.chatRulesNotice,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -589,7 +717,7 @@ fun PackChatScreen(
 
         Box(modifier = Modifier.weight(1f)) {
             when (messagesState) {
-                is UiState.Loading -> LoadingStateView("Loading messages...")
+                is UiState.Loading -> LoadingStateView(s.loadingMessages)
                 is UiState.Error -> Box(Modifier.padding(16.dp)) { ErrorStateView(messagesState.message) }
                 is UiState.Success -> {
                     val visibleMessages = messagesState.data.filterNot { it.senderId in blockedIds }
@@ -597,8 +725,8 @@ fun PackChatScreen(
                         Box(Modifier.padding(16.dp)) {
                             EmptyStateView(
                                 icon = Icons.Default.Groups,
-                                title = "Start the Conversation",
-                                subtitle = "Coordinate testing notes and share constructive app feedback with your pack."
+                                title = s.startConversationTitle,
+                                subtitle = s.startConversationSubtitle
                             )
                         }
                     } else {
@@ -607,16 +735,29 @@ fun PackChatScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             items(visibleMessages, key = { it.id }) { msg ->
-                                val isMe = msg.senderId == currentUserId
+                                val isSystemAlert = msg.senderName == "System Alert" || msg.text.startsWith("🚨")
+                                val isMe = msg.senderId == currentUserId && !isSystemAlert
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = if (isMe) Arrangement.End else Arrangement.Start
+                                    horizontalArrangement = when {
+                                        isSystemAlert -> Arrangement.Center
+                                        isMe -> Arrangement.End
+                                        else -> Arrangement.Start
+                                    }
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(16.dp),
-                                        color = if (isMe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                                        border = if (isMe) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                        modifier = Modifier.width(290.dp)
+                                        color = when {
+                                            isSystemAlert -> RoseContainer
+                                            isMe -> MaterialTheme.colorScheme.primary
+                                            else -> MaterialTheme.colorScheme.surface
+                                        },
+                                        border = when {
+                                            isSystemAlert -> BorderStroke(1.dp, RoseDanger)
+                                            isMe -> null
+                                            else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                        },
+                                        modifier = if (isSystemAlert) Modifier.fillMaxWidth() else Modifier.width(290.dp)
                                     ) {
                                         Column(modifier = Modifier.padding(12.dp)) {
                                             Row(
@@ -625,15 +766,23 @@ fun PackChatScreen(
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Text(
-                                                    text = if (isMe) "You" else msg.senderName,
+                                                    text = when {
+                                                        isSystemAlert -> s.systemAlertLabel
+                                                        isMe -> s.youLabel
+                                                        else -> msg.senderName
+                                                    },
                                                     style = MaterialTheme.typography.labelMedium,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = if (isMe) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.clickable(enabled = !isMe) {
+                                                    color = when {
+                                                        isSystemAlert -> RoseDanger
+                                                        isMe -> MaterialTheme.colorScheme.onPrimary
+                                                        else -> MaterialTheme.colorScheme.primary
+                                                    },
+                                                    modifier = Modifier.clickable(enabled = !isMe && !isSystemAlert) {
                                                         onOpenMemberProfile(msg.senderId)
                                                     }
                                                 )
-                                                if (!isMe) {
+                                                if (!isMe && !isSystemAlert) {
                                                     Box {
                                                         IconButton(
                                                             onClick = { selectedMessageForAction = msg },
@@ -641,7 +790,7 @@ fun PackChatScreen(
                                                         ) {
                                                             Icon(
                                                                 Icons.Default.MoreVert,
-                                                                contentDescription = "Message options",
+                                                                contentDescription = s.reportMessageBtn,
                                                                 modifier = Modifier.size(16.dp)
                                                             )
                                                         }
@@ -650,7 +799,7 @@ fun PackChatScreen(
                                                             onDismissRequest = { selectedMessageForAction = null }
                                                         ) {
                                                             DropdownMenuItem(
-                                                                text = { Text("Report Message") },
+                                                                text = { Text(s.reportMessageBtn) },
                                                                 leadingIcon = { Icon(Icons.Default.Flag, contentDescription = null) },
                                                                 onClick = {
                                                                     selectedMessageForAction = null
@@ -658,7 +807,7 @@ fun PackChatScreen(
                                                                 }
                                                             )
                                                             DropdownMenuItem(
-                                                                text = { Text("Block ${msg.senderName}") },
+                                                                text = { Text(String.format(Locale.getDefault(), s.blockUserFormat, msg.senderName)) },
                                                                 leadingIcon = { Icon(Icons.Default.Block, contentDescription = null) },
                                                                 onClick = {
                                                                     selectedMessageForAction = null
@@ -675,7 +824,12 @@ fun PackChatScreen(
                                             Text(
                                                 text = msg.text,
                                                 style = MaterialTheme.typography.bodyMedium,
-                                                color = if (isMe) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                                color = when {
+                                                    isSystemAlert -> RoseDanger
+                                                    isMe -> MaterialTheme.colorScheme.onPrimary
+                                                    else -> MaterialTheme.colorScheme.onSurface
+                                                },
+                                                fontWeight = if (isSystemAlert) FontWeight.SemiBold else FontWeight.Normal
                                             )
                                             Spacer(modifier = Modifier.height(4.dp))
                                             Text(
@@ -725,7 +879,7 @@ fun PackChatScreen(
                 OutlinedTextField(
                     value = messageInput,
                     onValueChange = { if (it.length <= 500) messageInput = it },
-                    placeholder = { Text("Share testing notes...") },
+                    placeholder = { Text(s.shareNotesHint) },
                     singleLine = true,
                     shape = RoundedCornerShape(24.dp),
                     modifier = Modifier
@@ -743,7 +897,7 @@ fun PackChatScreen(
                             sending = false
                             res.onSuccess { messageInput = "" }
                                 .onFailure { err ->
-                                    chatError = friendlyFirestoreMessage(err, "Unable to send message.")
+                                    chatError = friendlyFirestoreMessage(err, extras.unableSendMessageMsg)
                                 }
                         }
                     },
@@ -752,7 +906,7 @@ fun PackChatScreen(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "Send message",
+                        contentDescription = extras.sendMessageDesc,
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -763,7 +917,7 @@ fun PackChatScreen(
     if (showMembersDialog) {
         AlertDialog(
             onDismissRequest = { showMembersDialog = false },
-            title = { Text("Pack Members (${members.size})") },
+            title = { Text(String.format(Locale.getDefault(), s.packMembersCountFormat, members.size)) },
             text = {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(members, key = { it.id }) { m ->
@@ -781,14 +935,26 @@ fun PackChatScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(m.displayName, style = MaterialTheme.typography.titleSmall)
-                                Text("${m.role} • ${m.checkInsCompleted}/14 check-ins", style = MaterialTheme.typography.bodySmall)
+                                val extra = when {
+                                    m.status == "KICKED" || m.status == "REMOVED" -> " • ${s.removedBadge}"
+                                    m.installedAppIds.isNotEmpty() -> " • ✓ " + String.format(
+                                        Locale.getDefault(),
+                                        s.installedCountShortFormat,
+                                        m.installedAppIds.size
+                                    )
+                                    else -> ""
+                                }
+                                Text(
+                                    String.format(Locale.getDefault(), s.memberCheckinsFormat, m.role, m.checkInsCompleted, extra),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                             }
                         }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showMembersDialog = false }) { Text("Close") }
+                TextButton(onClick = { showMembersDialog = false }) { Text(s.close) }
             }
         )
     }
@@ -802,6 +968,8 @@ fun MemberProfileScreen(
     onBlockMember: suspend (String) -> Result<Unit>,
     onReportMember: (String) -> Unit
 ) {
+    val s = LocalAppStrings.current
+    val extras = LocalLocalizedExtras.current
     val scope = rememberCoroutineScope()
     var banner by remember { mutableStateOf<String?>(null) }
 
@@ -810,10 +978,10 @@ fun MemberProfileScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        TestCircleTopBar(title = "Community Member", onBackClick = onBackClick)
+        TestCircleTopBar(title = s.communityMemberTitle, onBackClick = onBackClick)
 
         when (profileState) {
-            is UiState.Loading -> LoadingStateView("Loading member profile...")
+            is UiState.Loading -> LoadingStateView(s.loadingMemberProfile)
             is UiState.Error -> Box(Modifier.padding(16.dp)) { ErrorStateView(profileState.message) }
             is UiState.Success -> {
                 val profile = profileState.data
@@ -821,8 +989,8 @@ fun MemberProfileScreen(
                     Box(Modifier.padding(16.dp)) {
                         EmptyStateView(
                             icon = Icons.Default.Person,
-                            title = "Profile Unavailable",
-                            subtitle = "This member profile could not be found."
+                            title = s.profileUnavailableTitle,
+                            subtitle = s.profileUnavailableSubtitle
                         )
                     }
                 } else {
@@ -852,10 +1020,14 @@ fun MemberProfileScreen(
                                 Text(profile.displayName, style = MaterialTheme.typography.headlineSmall)
                                 Spacer(modifier = Modifier.height(6.dp))
                                 StatusBadge(
-                                    label = "${TrustLevel.fromString(profile.trustLevel).label} • ${profile.trustScore}/100",
+                                    label = "${s.trustLevelLabel(TrustLevel.fromString(profile.trustLevel))} • ${profile.trustScore}/100",
                                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                                     contentColor = MaterialTheme.colorScheme.primary
                                 )
+                                if (profile.verifiedCleanDeveloper) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    VerifiedCleanDeveloperBadge()
+                                }
                                 if (profile.bio.isNotBlank()) {
                                     Spacer(modifier = Modifier.height(10.dp))
                                     Text(
@@ -871,11 +1043,11 @@ fun MemberProfileScreen(
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text("${profile.packsJoinedCount}", style = MaterialTheme.typography.titleLarge)
-                                        Text("Packs Joined", style = MaterialTheme.typography.bodySmall)
+                                        Text(s.packsJoinedLabel, style = MaterialTheme.typography.bodySmall)
                                     }
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text("${profile.completedPacksCount}", style = MaterialTheme.typography.titleLarge)
-                                        Text("Completed", style = MaterialTheme.typography.bodySmall)
+                                        Text(s.completedShortLabel, style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                             }
@@ -908,14 +1080,18 @@ fun MemberProfileScreen(
                                 ) {
                                     Icon(Icons.Default.Flag, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Report User")
+                                    Text(s.reportUserBtn)
                                 }
                                 Button(
                                     onClick = {
                                         scope.launch {
                                             onBlockMember(profile.displayName)
-                                                .onSuccess { banner = "${profile.displayName} has been blocked." }
-                                                .onFailure { banner = friendlyFirestoreMessage(it, "Unable to block user.") }
+                                                .onSuccess {
+                                                    banner = String.format(Locale.getDefault(), s.userBlockedFormat, profile.displayName)
+                                                }
+                                                .onFailure {
+                                                    banner = friendlyFirestoreMessage(it, extras.unableBlockUserMsg)
+                                                }
                                         }
                                     },
                                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
@@ -924,7 +1100,7 @@ fun MemberProfileScreen(
                                 ) {
                                     Icon(Icons.Default.Block, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Block User")
+                                    Text(s.blockUserBtn)
                                 }
                             }
                         }

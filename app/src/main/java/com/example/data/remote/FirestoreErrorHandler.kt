@@ -60,17 +60,22 @@ fun unwrapFirestoreError(error: Throwable): Throwable {
 }
 
 fun friendlyFirestoreMessage(error: Throwable, fallback: String): String {
+    val x = com.example.ui.i18n.localizedExtrasForCode(com.example.ui.i18n.ActiveLanguageHolder.code)
     val root = generateSequence(error) { it.cause }
         .filterIsInstance<FirebaseFirestoreException>()
         .firstOrNull() ?: error
     val msg = root.message.orEmpty()
     return when {
-        msg.contains("PERMISSION_DENIED", ignoreCase = true) ->
-            "Permission denied for this action. Please verify your membership or account status."
-        msg.contains("Quota exceeded", ignoreCase = true) ->
-            "Daily database quota reached. Please try again later."
-        msg.contains("UNAVAILABLE", ignoreCase = true) || msg.contains("offline", ignoreCase = true) ->
-            "You appear to be offline. Please check your connection and try again."
-        else -> root.localizedMessage ?: fallback
+        msg.contains("PERMISSION_DENIED", ignoreCase = true) -> x.errPermissionDenied
+        msg.contains("Quota exceeded", ignoreCase = true) ||
+            msg.contains("RESOURCE_EXHAUSTED", ignoreCase = true) -> x.errQuotaExceeded
+        msg.contains("UNAVAILABLE", ignoreCase = true) ||
+            msg.contains("offline", ignoreCase = true) ||
+            msg.contains("Unable to resolve host", ignoreCase = true) -> x.errOffline
+        root is IllegalStateException || root is IllegalArgumentException ->
+            msg.ifBlank { fallback.ifBlank { x.errFailedLoadData } }
+        com.example.ui.i18n.ActiveLanguageHolder.code == "en" ->
+            root.localizedMessage ?: fallback.ifBlank { x.errFailedLoadData }
+        else -> fallback.ifBlank { x.errFailedLoadData }
     }
 }

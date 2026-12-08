@@ -1,0 +1,28 @@
+<resources>
+    <string name="nav_home">Ana Sayfa</string>
+    <string name="nav_packs">Gruplar</string>
+    <string name="nav_my_apps">Uygulamalarım</string>
+    <string name="nav_profile">Profil</string>
+    <string name="choose_language_title">Dilinizi Seçin</string>
+    <string name="choose_language_subtitle">TestCircle için tercih ettiğiniz dili seçin</string>
+    <string name="search_language_hint">Dil ara...</string>
+    <string name="continue_button">Devam Et</string>
+    <string name="change_language">Dili Değiştir</string>
+    <string name="apply_language">Dili Uygula</string>
+    <string name="welcome_title">TestCircle\'a Hoş Geldiniz</string>
+    <string name="sign_in_with_google">Google ile Devam Et</string>
+    <string name="quick_apps_title">Hızlı Uygulamalar</string>
+    <string name="quick_apps_subtitle">Geliştiricilerin uygulamalarını test et, ödül kazan!</string>
+    <string name="search_apps_hint">Uygulama ara</string>
+    <string name="already_tested">Test Edildi ✓</string>
+    <string name="test_now">Şimdi Test Et</string>
+    <string name="groups_title">Gruplar</string>
+    <string name="groups_subtitle">16 geliştirici × 14 günlük ortak test</string>
+    <string name="join_group_tab">Gruba Katıl</string>
+    <string name="my_groups_tab">Gruplarım</string>
+    <string name="leave_group">GRUPTAN AYRIL</string>
+    <string name="my_apps_title">Uygulamalarım</string>
+    <string name="profile_title">Profil</string>
+    <string name="logout">Çıkış Yap</string>
+    <string name="settings_title">Ayarlar</string>
+</resources>

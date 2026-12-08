@@ -1,0 +1,40 @@
+<resources>
+    <string name="app_tagline">Trouvez des testeurs. Testez ensemble. Construisez mieux.</string>
+    <string name="nav_home">Accueil</string>
+    <string name="nav_packs">Groupes</string>
+    <string name="nav_my_apps">Mes Apps</string>
+    <string name="nav_profile">Profil</string>
+
+    <string name="choose_language_title">Choisissez votre langue</string>
+    <string name="choose_language_subtitle">Sélectionnez votre langue préférée pour TestCircle</string>
+    <string name="search_language_hint">Rechercher une langue...</string>
+    <string name="continue_button">Continuer</string>
+    <string name="change_language">Changer de langue</string>
+    <string name="apply_language">Appliquer la langue</string>
+
+    <string name="welcome_title">Bienvenue sur TestCircle</string>
+    <string name="sign_in_with_google">Continuer avec Google</string>
+    <string name="signing_in">Connexion en cours...</string>
+    <string name="privacy_policy">Politique de confidentialité</string>
+    <string name="terms_and_conditions">Conditions d\'utilisation</string>
+    <string name="age_requirement_note">La participation nécessite d\'avoir 18 ans ou plus.</string>
+
+    <string name="quick_apps_title">Apps Rapides</string>
+    <string name="quick_apps_subtitle">Testez des apps de développeurs et gagnez des sparks !</string>
+    <string name="search_apps_hint">Rechercher des apps</string>
+    <string name="already_tested">Déjà testée ✓</string>
+    <string name="test_now">Tester</string>
+    <string name="your_app_badge">Votre App</string>
+
+    <string name="groups_title">Groupes</string>
+    <string name="groups_subtitle">16 devs × 14 jours de test mutuel</string>
+    <string name="join_group_tab">Rejoindre un groupe</string>
+    <string name="my_groups_tab">Mes Groupes</string>
+    <string name="leave_group">QUITTER LE GROUPE</string>
+
+    <string name="my_apps_title">Mes Apps</string>
+    <string name="add_app">Ajouter une App</string>
+    <string name="profile_title">Profil</string>
+    <string name="logout">Déconnexion</string>
+    <string name="settings_title">Paramètres</string>
+</resources>

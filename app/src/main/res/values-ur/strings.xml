@@ -1,0 +1,28 @@
+<resources>
+    <string name="nav_home">ہوم</string>
+    <string name="nav_packs">گروپس</string>
+    <string name="nav_my_apps">میری ایپس</string>
+    <string name="nav_profile">پروفائل</string>
+    <string name="choose_language_title">اپنی زبان منتخب کریں</string>
+    <string name="choose_language_subtitle">TestCircle کے لیے اپنی پسندیدہ زبان منتخب کریں</string>
+    <string name="search_language_hint">زبان تلاش کریں...</string>
+    <string name="continue_button">جاری رکھیں</string>
+    <string name="change_language">زبان تبدیل کریں</string>
+    <string name="apply_language">زبان لاگو کریں</string>
+    <string name="welcome_title">TestCircle میں خوش آمدید</string>
+    <string name="sign_in_with_google">Google کے ساتھ جاری رکھیں</string>
+    <string name="quick_apps_title">کوئیک ایپس</string>
+    <string name="quick_apps_subtitle">ساتھی ڈیولپرز کی ایپس ٹیسٹ کریں اور کوائنز کمائیں!</string>
+    <string name="search_apps_hint">ایپس تلاش کریں</string>
+    <string name="already_tested">ٹیسٹ مکمل ✓</string>
+    <string name="test_now">ابھی ٹیسٹ کریں</string>
+    <string name="groups_title">گروپس</string>
+    <string name="groups_subtitle">16 ڈیولپرز × 14 دن کی باہمی ٹیسٹنگ</string>
+    <string name="join_group_tab">گروپ میں شامل ہوں</string>
+    <string name="my_groups_tab">میرے گروپس</string>
+    <string name="leave_group">گروپ چھوڑیں</string>
+    <string name="my_apps_title">میری ایپس</string>
+    <string name="profile_title">پروفائل</string>
+    <string name="logout">لاگ آؤٹ</string>
+    <string name="settings_title">سیٹنگز</string>
+</resources>

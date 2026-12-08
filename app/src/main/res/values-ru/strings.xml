@@ -1,0 +1,28 @@
+<resources>
+    <string name="nav_home">Главная</string>
+    <string name="nav_packs">Группы</string>
+    <string name="nav_my_apps">Мои приложения</string>
+    <string name="nav_profile">Профиль</string>
+    <string name="choose_language_title">Выберите язык</string>
+    <string name="choose_language_subtitle">Выберите предпочитаемый язык для TestCircle</string>
+    <string name="search_language_hint">Поиск языка...</string>
+    <string name="continue_button">Продолжить</string>
+    <string name="change_language">Сменить язык</string>
+    <string name="apply_language">Применить язык</string>
+    <string name="welcome_title">Добро пожаловать в TestCircle</string>
+    <string name="sign_in_with_google">Войти через Google</string>
+    <string name="quick_apps_title">Быстрые тесты</string>
+    <string name="quick_apps_subtitle">Тестируйте приложения разработчиков и зарабатывайте монеты!</string>
+    <string name="search_apps_hint">Поиск приложений</string>
+    <string name="already_tested">Протестировано ✓</string>
+    <string name="test_now">Тестировать</string>
+    <string name="groups_title">Группы</string>
+    <string name="groups_subtitle">16 разработчиков × 14 дней взаимного тестирования</string>
+    <string name="join_group_tab">Вступить в группу</string>
+    <string name="my_groups_tab">Мои группы</string>
+    <string name="leave_group">ПОКИНУТЬ ГРУППУ</string>
+    <string name="my_apps_title">Мои приложения</string>
+    <string name="profile_title">Профиль</string>
+    <string name="logout">Выйти</string>
+    <string name="settings_title">Настройки</string>
+</resources>

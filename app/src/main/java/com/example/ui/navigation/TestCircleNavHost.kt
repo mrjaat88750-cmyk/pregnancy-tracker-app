@@ -16,6 +16,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -46,6 +50,8 @@ import com.example.auth.GoogleSignInHelper
 import com.example.data.local.PreferencesManager
 import com.example.data.local.ThemeMode
 import com.example.data.local.UserPreferences
+import com.example.data.local.db.TestCircleDao
+import com.example.data.local.db.TestCircleDatabase
 import com.example.data.model.NotificationType
 import com.example.data.model.ReportTargetType
 import com.example.data.model.UserAccount
@@ -59,10 +65,19 @@ import com.example.ui.components.ErrorStateView
 import com.example.ui.components.LoadingStateView
 import com.example.ui.components.TestCircleBottomBar
 import com.example.ui.components.TestCircleNavRail
+import com.example.ui.i18n.ActiveLanguageHolder
+import com.example.ui.i18n.LocalAppStrings
+import com.example.ui.i18n.LocalLocalizedExtras
+import com.example.ui.i18n.appStringsForCode
+import com.example.ui.i18n.localizedExtrasForCode
+import com.example.util.WorldLanguages
+import java.util.Locale
 import com.example.ui.screens.apps.AddEditAppScreen
 import com.example.ui.screens.apps.MyAppsScreen
 import com.example.ui.screens.auth.AuthScreen
 import com.example.ui.screens.auth.FirebaseSetupRequiredScreen
+import com.example.ui.screens.auth.GroupOnboardingWizardScreen
+import com.example.ui.screens.auth.LanguageSelectionScreen
 import com.example.ui.screens.auth.OnboardingScreen
 import com.example.ui.screens.auth.ProfileSetupScreen
 import com.example.ui.screens.auth.SplashScreen
@@ -109,7 +124,13 @@ fun TestCircleAppRoot() {
     val scope = rememberCoroutineScope()
 
     val preferencesManager = remember(appContext) { PreferencesManager(appContext) }
-    val preferences by preferencesManager.preferencesFlow.collectAsStateWithLifecycle(initialValue = UserPreferences())
+    val initialPrefs = remember(preferencesManager) { preferencesManager.currentInitialPreferences() }
+    val preferences by preferencesManager.preferencesFlow.collectAsStateWithLifecycle(initialValue = initialPrefs)
+
+    LaunchedEffect(preferences.languageCode) {
+        ActiveLanguageHolder.set(preferences.languageCode)
+        runCatching { Locale.setDefault(Locale.forLanguageTag(preferences.languageCode)) }
+    }
 
     val darkTheme = when (preferences.themeMode) {
         ThemeMode.LIGHT -> false
@@ -143,40 +164,64 @@ fun TestCircleAppRoot() {
 
     var showSplash by rememberSaveable { mutableStateOf(true) }
 
+    val appStrings = remember(preferences.languageCode) {
+        appStringsForCode(preferences.languageCode)
+    }
+    val localizedExtras = remember(preferences.languageCode) {
+        localizedExtrasForCode(preferences.languageCode)
+    }
+
     TestCircleTheme(darkTheme = darkTheme) {
-        when {
-            showSplash -> {
-                SplashScreen(onSplashFinished = { showSplash = false })
-            }
+        CompositionLocalProvider(
+            LocalAppStrings provides appStrings,
+            LocalLocalizedExtras provides localizedExtras
+        ) {
+            when {
+                showSplash -> {
+                    SplashScreen(onSplashFinished = { showSplash = false })
+                }
 
-            !firebaseStatus.isConfigured -> {
-                FirebaseSetupRequiredScreen(
-                    missingItems = firebaseStatus.missingItems,
-                    onRetryCheck = { configRefreshTick++ }
-                )
-            }
-
-            !preferences.onboardingCompleted -> {
-                OnboardingScreen(
-                    onComplete = {
-                        scope.launch { preferencesManager.setOnboardingCompleted(true) }
-                    }
-                )
-            }
-
-            currentUser == null -> {
-                UnauthenticatedNavHost()
-            }
-
-            else -> {
-                val firebaseUser = currentUser!!
-                val uid = firebaseUser.uid
-                key(uid) {
-                    AuthenticatedAppTree(
-                        firebaseUser = firebaseUser,
-                        preferencesManager = preferencesManager,
-                        preferences = preferences
+                !firebaseStatus.isConfigured -> {
+                    FirebaseSetupRequiredScreen(
+                        missingItems = firebaseStatus.missingItems,
+                        onRetryCheck = { configRefreshTick++ }
                     )
+                }
+
+                !preferences.languageSelected -> {
+                    LanguageSelectionScreen(
+                        initialLanguageCode = preferences.languageCode,
+                        onLanguageSelected = { code ->
+                            scope.launch {
+                                preferencesManager.setLanguageCode(code)
+                                WorldLanguages.applyAppLocale(context, code)
+                            }
+                        }
+                    )
+                }
+
+                !preferences.onboardingCompleted -> {
+                    OnboardingScreen(
+                        onComplete = {
+                            scope.launch { preferencesManager.setOnboardingCompleted(true) }
+                        }
+                    )
+                }
+
+                currentUser == null -> {
+                    UnauthenticatedNavHost()
+                }
+
+                else -> {
+                    val firebaseUser = currentUser!!
+                    val uid = firebaseUser.uid
+                    key(uid) {
+                        AuthenticatedAppTree(
+                            firebaseUser = firebaseUser,
+                            preferencesManager = preferencesManager,
+                            preferences = preferences
+                        )
+                    }
                 }
             }
         }
@@ -217,9 +262,12 @@ private fun AuthenticatedAppTree(
     val db = remember(appContext) {
         FirebaseConfigHelper.getFirestore(appContext)
     }
+    val localDao = remember(appContext) {
+        TestCircleDatabase.getInstance(appContext).testCircleDao()
+    }
     val userRepository = remember(db) { UserRepository(db) }
-    val appRepository = remember(db) { AppRepository(db) }
-    val packRepository = remember(db) { PackRepository(db) }
+    val appRepository = remember(db, localDao) { AppRepository(db, Firebase.auth, localDao) }
+    val packRepository = remember(db, localDao) { PackRepository(db, Firebase.auth, localDao) }
     val communityRepository = remember(db) { CommunityRepository(db) }
 
     val uid = firebaseUser.uid
@@ -233,7 +281,8 @@ private fun AuthenticatedAppTree(
                     appRepository = appRepository,
                     packRepository = packRepository,
                     communityRepository = communityRepository,
-                    preferencesManager = preferencesManager
+                    preferencesManager = preferencesManager,
+                    localDao = localDao
                 )
             }
         }
@@ -247,9 +296,10 @@ private fun AuthenticatedAppTree(
         }
     }
 
+    val s = LocalAppStrings.current
     when (val accountState = userAccountState) {
         is UiState.Loading -> {
-            LoadingStateView("Loading your TestCircle profile...")
+            LoadingStateView(s.loadingProfile)
         }
 
         is UiState.Error -> {
@@ -267,7 +317,7 @@ private fun AuthenticatedAppTree(
                     OutlinedButton(
                         onClick = { GoogleSignInHelper.signOut(credentialManager, scope) }
                     ) {
-                        Text("Sign Out")
+                        Text(s.signOut)
                     }
                 }
             }
@@ -305,6 +355,12 @@ private fun AuthenticatedAppTree(
                         TermsScreen(onBackClick = { setupNav.popBackStack() })
                     }
                 }
+            } else if (!account.onboardingComplete) {
+                GroupOnboardingWizardScreen(
+                    userEmail = account.email.ifBlank { firebaseUser.email.orEmpty() },
+                    onCompleteOnboarding = { mainViewModel.completeGroupOnboarding() },
+                    onSignOut = { GoogleSignInHelper.signOut(credentialManager, scope) }
+                )
             } else {
                 MainAuthenticatedScaffold(
                     uid = uid,
@@ -316,6 +372,7 @@ private fun AuthenticatedAppTree(
                     appRepository = appRepository,
                     packRepository = packRepository,
                     communityRepository = communityRepository,
+                    localDao = localDao,
                     onSignOut = { GoogleSignInHelper.signOut(credentialManager, scope) }
                 )
             }
@@ -334,15 +391,22 @@ private fun MainAuthenticatedScaffold(
     appRepository: AppRepository,
     packRepository: PackRepository,
     communityRepository: CommunityRepository,
+    localDao: TestCircleDao,
     onSignOut: () -> Unit
 ) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val appContext = context.applicationContext
+    val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     val publishedAppsState by mainViewModel.publishedApps.collectAsStateWithLifecycle()
+    val appStatsState by mainViewModel.appStats.collectAsStateWithLifecycle()
     val myAppsState by mainViewModel.myApps.collectAsStateWithLifecycle()
     val availablePacksState by mainViewModel.availablePacks.collectAsStateWithLifecycle()
     val myPacksState by mainViewModel.myPacks.collectAsStateWithLifecycle()
+    val allPackMembersState by mainViewModel.allPackMembers.collectAsStateWithLifecycle()
     val notificationsState by mainViewModel.notifications.collectAsStateWithLifecycle()
     val sparksState by mainViewModel.sparksTransactions.collectAsStateWithLifecycle()
     val trustHistoryState by mainViewModel.trustHistory.collectAsStateWithLifecycle()
@@ -350,7 +414,39 @@ private fun MainAuthenticatedScaffold(
     val feedbackState by mainViewModel.userFeedback.collectAsStateWithLifecycle()
     val blockedUsersState by mainViewModel.blockedUsers.collectAsStateWithLifecycle()
     val myReportsState by mainViewModel.myReports.collectAsStateWithLifecycle()
+    val homeTestProgressMap by mainViewModel.homeTestProgress.collectAsStateWithLifecycle()
+    val currentAppsLimit by mainViewModel.publishedAppsLimit.collectAsStateWithLifecycle()
     val actionMessage by mainViewModel.actionMessage.collectAsStateWithLifecycle()
+
+    LaunchedEffect(uid) {
+        mainViewModel.runAppIntegrityAndBlueTickSync(appContext, force = true)
+    }
+
+    DisposableEffect(lifecycleOwner, uid) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                mainViewModel.runAppIntegrityAndBlueTickSync(appContext)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val notificationsList = (notificationsState as? UiState.Success)?.data.orEmpty()
+    val hasUnreadGroupNotifications = remember(notificationsList) {
+        notificationsList.any { notif ->
+            !notif.readFlag && NotificationType.fromString(notif.type) in setOf(
+                NotificationType.NEW_PACK,
+                NotificationType.PACK_MEMBERSHIP,
+                NotificationType.PACK_STARTING,
+                NotificationType.PACK_STARTED,
+                NotificationType.PACK_COMPLETED,
+                NotificationType.DAILY_REMINDER,
+                NotificationType.NEW_TESTER,
+                NotificationType.GROUP_KICK_VIOLATION
+            )
+        }
+    }
 
     LaunchedEffect(actionMessage) {
         val msg = actionMessage
@@ -382,6 +478,7 @@ private fun MainAuthenticatedScaffold(
             if (showTopLevelNav && useNavRail) {
                 TestCircleNavRail(
                     currentRoute = currentRoute,
+                    showGroupsBadge = hasUnreadGroupNotifications,
                     onSelectRoute = navigateToTab
                 )
             }
@@ -392,6 +489,7 @@ private fun MainAuthenticatedScaffold(
                     if (showTopLevelNav && !useNavRail) {
                         TestCircleBottomBar(
                             currentRoute = currentRoute,
+                            showGroupsBadge = hasUnreadGroupNotifications,
                             onSelectRoute = navigateToTab
                         )
                     }
@@ -409,23 +507,24 @@ private fun MainAuthenticatedScaffold(
                             currentUserId = uid,
                             userAccount = userAccount,
                             publishedAppsState = publishedAppsState,
-                            availablePacksState = availablePacksState,
+                            sparksTransactionsState = sparksState,
                             notificationsState = notificationsState,
-                            checkInsState = checkInsState,
+                            appStatsState = appStatsState,
+                            homeTestProgressMap = homeTestProgressMap,
+                            initialCategoryFilter = preferences.homeCategoryFilter,
+                            onCategoryFilterChanged = { mainViewModel.setHomeCategoryFilter(it) },
+                            currentAppsLimit = currentAppsLimit,
+                            onLoadMoreApps = { mainViewModel.loadMorePublishedApps() },
                             onOpenNotifications = { navController.navigate("notifications") },
                             onOpenSparks = { navController.navigate("sparks_history") },
-                            onOpenTrustScore = { navController.navigate("trust_score") },
-                            onOpenQuickApps = { q, cat ->
-                                navController.navigate(
-                                    "quick_apps?query=${Uri.encode(q)}&category=${Uri.encode(cat)}"
-                                )
-                            },
                             onOpenAppDetails = { appId -> navController.navigate("app_details/$appId") },
-                            onOpenPackDetails = { packId -> navController.navigate("pack_details/$packId") },
-                            onOpenAllPacks = { navigateToTab("packs") },
                             onOpenAddApp = { navController.navigate("add_app") },
-                            onOpenProfile = { navigateToTab("profile") },
-                            onOpenTestingReport = { navController.navigate("testing_report") }
+                            onVerifyStep1Installed = { app -> mainViewModel.verifyHomeAppStep1Installed(appContext, app) },
+                            onStartStep2Session = { app -> mainViewModel.startHomeAppStep2Session(appContext, app) },
+                            onRefreshStep2Timer = { app -> mainViewModel.refreshHomeAppStep2Timer(appContext, app) },
+                            onVerifyReviewScreenshot = { app, uri -> mainViewModel.verifyReviewScreenshot(appContext, app, uri) },
+                            onCompleteStep3Review = { app -> mainViewModel.completeHomeAppStep3Review(appContext, app) },
+                            onTestAppNow = { app -> mainViewModel.recordAppInstall(app, null) }
                         )
                     }
 
@@ -449,10 +548,14 @@ private fun MainAuthenticatedScaffold(
                     }
 
                     composable(
-                        route = "app_details/{appId}",
-                        arguments = listOf(navArgument("appId") { type = NavType.StringType })
+                        route = "app_details/{appId}?packId={packId}",
+                        arguments = listOf(
+                            navArgument("appId") { type = NavType.StringType },
+                            navArgument("packId") { type = NavType.StringType; defaultValue = "" }
+                        )
                     ) { backStack ->
                         val appId = backStack.arguments?.getString("appId").orEmpty()
+                        val packIdArg = backStack.arguments?.getString("packId").orEmpty()
                         val detailVm: AppDetailViewModel = viewModel(
                             key = "${uid}_app_$appId",
                             factory = viewModelFactory {
@@ -464,13 +567,32 @@ private fun MainAuthenticatedScaffold(
 
                         AppDetailScreen(
                             currentUserId = uid,
+                            currentUserName = userAccount.displayName,
+                            packId = packIdArg,
                             appState = appState,
                             feedbackState = appFeedbackState,
+                            myPacksState = myPacksState,
+                            allPackMembersState = allPackMembersState,
+                            homeTestProgressMap = homeTestProgressMap,
                             onBackClick = { navController.popBackStack() },
                             onOpenDeveloperProfile = { devId -> navController.navigate("member_profile/$devId") },
                             onOpenReportIssue = { type, id ->
                                 navController.navigate("report_issue?targetType=${type.name}&targetId=${Uri.encode(id)}")
                             },
+                            onOpenAppDetails = { targetAppId, pId ->
+                                val route = if (pId.isNotBlank()) {
+                                    "app_details/$targetAppId?packId=${Uri.encode(pId)}"
+                                } else {
+                                    "app_details/$targetAppId"
+                                }
+                                navController.navigate(route)
+                            },
+                            onRecordInstall = { app, pId -> mainViewModel.recordAppInstall(app, pId) },
+                            onVerifyStep1Installed = { app -> mainViewModel.verifyHomeAppStep1Installed(appContext, app) },
+                            onStartStep2Session = { app -> mainViewModel.startHomeAppStep2Session(appContext, app) },
+                            onRefreshStep2Timer = { app -> mainViewModel.refreshHomeAppStep2Timer(appContext, app) },
+                            onVerifyReviewScreenshot = { app, uri -> mainViewModel.verifyReviewScreenshot(appContext, app, uri) },
+                            onCompleteStep3Review = { app -> mainViewModel.completeHomeAppStep3Review(appContext, app) },
                             onCreatePackForApp = { app, title -> mainViewModel.createTestingPack(app, title) },
                             onPackCreated = { newPackId -> navController.navigate("pack_details/$newPackId") }
                         )
@@ -478,11 +600,15 @@ private fun MainAuthenticatedScaffold(
 
                     composable("my_apps") {
                         MyAppsScreen(
+                            userSparksBalance = userAccount.sparksBalance,
+                            userEmail = userAccount.email,
                             myAppsState = myAppsState,
+                            myPacksState = myPacksState,
                             onAddApp = { navController.navigate("add_app") },
                             onEditApp = { appId -> navController.navigate("edit_app/$appId") },
                             onDeleteApp = { appId -> mainViewModel.deleteApp(appId) },
-                            onViewDetails = { appId -> navController.navigate("app_details/$appId") }
+                            onViewDetails = { appId -> navController.navigate("app_details/$appId") },
+                            onListAppFreePlan = { app -> mainViewModel.listAppInQuickAppsFreePlan(app) }
                         )
                     }
 
@@ -491,7 +617,7 @@ private fun MainAuthenticatedScaffold(
                             existingApp = null,
                             defaultDeveloperName = userAccount.displayName,
                             onBackClick = { navController.popBackStack() },
-                            onSaveApp = { appName, devName, pkg, url, desc, cat, instr, contact, icon, status ->
+                            onSaveApp = { appName, devName, pkg, url, desc, cat, instr, contact, icon, iconUrl, status, requiresLogin, loginEmail, loginPass, setupDone ->
                                 mainViewModel.submitApp(
                                     appName = appName,
                                     developerName = devName,
@@ -502,7 +628,12 @@ private fun MainAuthenticatedScaffold(
                                     testingInstructions = instr,
                                     testingContact = contact,
                                     iconBase64 = icon,
-                                    status = status
+                                    iconUrl = iconUrl,
+                                    status = status,
+                                    requiresTestLogin = requiresLogin,
+                                    testLoginEmail = loginEmail,
+                                    testLoginPassword = loginPass,
+                                    playConsoleSetupCompleted = setupDone
                                 )
                             }
                         )
@@ -518,10 +649,24 @@ private fun MainAuthenticatedScaffold(
                             existingApp = existingApp,
                             defaultDeveloperName = userAccount.displayName,
                             onBackClick = { navController.popBackStack() },
-                            onSaveApp = { appName, devName, pkg, url, desc, cat, instr, contact, icon, status ->
+                            onSaveApp = { appName, devName, pkg, url, desc, cat, instr, contact, icon, iconUrl, status, requiresLogin, loginEmail, loginPass, setupDone ->
                                 if (existingApp == null) {
                                     mainViewModel.submitApp(
-                                        appName, devName, pkg, url, desc, cat, instr, contact, icon, status
+                                        appName = appName,
+                                        developerName = devName,
+                                        packageName = pkg,
+                                        playStoreUrl = url,
+                                        description = desc,
+                                        category = cat,
+                                        testingInstructions = instr,
+                                        testingContact = contact,
+                                        iconBase64 = icon,
+                                        iconUrl = iconUrl,
+                                        status = status,
+                                        requiresTestLogin = requiresLogin,
+                                        testLoginEmail = loginEmail,
+                                        testLoginPassword = loginPass,
+                                        playConsoleSetupCompleted = setupDone
                                     )
                                 } else {
                                     mainViewModel.updateApp(
@@ -535,7 +680,12 @@ private fun MainAuthenticatedScaffold(
                                         testingInstructions = instr,
                                         testingContact = contact,
                                         iconBase64 = icon,
-                                        status = status
+                                        iconUrl = iconUrl,
+                                        status = status,
+                                        requiresTestLogin = requiresLogin,
+                                        testLoginEmail = loginEmail,
+                                        testLoginPassword = loginPass,
+                                        playConsoleSetupCompleted = setupDone
                                     ).map { existingApp.id }
                                 }
                             }
@@ -545,11 +695,17 @@ private fun MainAuthenticatedScaffold(
                     composable("packs") {
                         PacksScreen(
                             currentUserId = uid,
+                            userSparksBalance = userAccount.sparksBalance,
+                            userEmail = userAccount.email,
                             availablePacksState = availablePacksState,
                             myPacksState = myPacksState,
+                            myAppsState = myAppsState,
+                            allPackMembersState = allPackMembersState,
+                            hasUnreadGroupNotifications = hasUnreadGroupNotifications,
                             onOpenPackDetails = { packId -> navController.navigate("pack_details/$packId") },
                             onOpenTestingReport = { navController.navigate("testing_report") },
-                            onOpenQuickApps = { navController.navigate("quick_apps?query=&category=All%20Apps") }
+                            onOpenAddApp = { navController.navigate("add_app") },
+                            onJoinQueueWithApp = { app -> mainViewModel.joinTestingQueue(app) }
                         )
                     }
 
@@ -561,7 +717,7 @@ private fun MainAuthenticatedScaffold(
                         val packVm: PackDetailViewModel = viewModel(
                             key = "${uid}_pack_$packId",
                             factory = viewModelFactory {
-                                initializer { PackDetailViewModel(packId, uid, packRepository) }
+                                initializer { PackDetailViewModel(packId, uid, packRepository, localDao) }
                             }
                         )
                         val packState by packVm.pack.collectAsStateWithLifecycle()
@@ -576,7 +732,9 @@ private fun MainAuthenticatedScaffold(
                             membersState = membersState,
                             checkInsState = packCheckInsState,
                             onBackClick = { navController.popBackStack() },
-                            onViewApp = { appId -> navController.navigate("app_details/$appId") },
+                            onViewApp = { appId ->
+                                navController.navigate("app_details/$appId?packId=${Uri.encode(packId)}")
+                            },
                             onOpenDailyCheckIn = { pId, day -> navController.navigate("daily_checkin/$pId/$day") },
                             onOpenPackChat = { pId -> navController.navigate("pack_chat/$pId") },
                             onOpenMemberProfile = { memberId -> navController.navigate("member_profile/$memberId") },
@@ -598,7 +756,7 @@ private fun MainAuthenticatedScaffold(
                         val packVm: PackDetailViewModel = viewModel(
                             key = "${uid}_pack_$packId",
                             factory = viewModelFactory {
-                                initializer { PackDetailViewModel(packId, uid, packRepository) }
+                                initializer { PackDetailViewModel(packId, uid, packRepository, localDao) }
                             }
                         )
                         val packState by packVm.pack.collectAsStateWithLifecycle()
@@ -659,9 +817,33 @@ private fun MainAuthenticatedScaffold(
                             onMarkAllRead = { ids -> mainViewModel.markAllNotificationsRead(ids) },
                             onNavigateRelated = { type, relatedId ->
                                 when (type) {
-                                    NotificationType.NEW_FEEDBACK -> navController.navigate("app_details/$relatedId")
+                                    NotificationType.NEW_FEEDBACK,
+                                    NotificationType.NEW_TESTER -> {
+                                        if (relatedId.isNotBlank()) navController.navigate("app_details/$relatedId")
+                                    }
+                                    NotificationType.SPARKS_EARNED -> {
+                                        if (relatedId.isNotBlank()) {
+                                            navController.navigate("app_details/$relatedId")
+                                        } else {
+                                            navController.navigate("sparks_history")
+                                        }
+                                    }
+                                    NotificationType.UNINSTALL_WARNING -> navigateToTab("my_apps")
+                                    NotificationType.GROUP_KICK_VIOLATION -> {
+                                        if (relatedId.isNotBlank()) {
+                                            navController.navigate("pack_details/$relatedId")
+                                        } else {
+                                            navigateToTab("packs")
+                                        }
+                                    }
                                     NotificationType.SECURITY_UPDATE -> navController.navigate("settings")
-                                    else -> navController.navigate("pack_details/$relatedId")
+                                    else -> {
+                                        if (relatedId.isNotBlank()) {
+                                            navController.navigate("pack_details/$relatedId")
+                                        } else {
+                                            navigateToTab("packs")
+                                        }
+                                    }
                                 }
                             }
                         )
@@ -681,7 +863,7 @@ private fun MainAuthenticatedScaffold(
                         val packVm: PackDetailViewModel = viewModel(
                             key = "${uid}_pack_$packId",
                             factory = viewModelFactory {
-                                initializer { PackDetailViewModel(packId, uid, packRepository) }
+                                initializer { PackDetailViewModel(packId, uid, packRepository, localDao) }
                             }
                         )
                         val chatRoomState by chatVm.chatRoom.collectAsStateWithLifecycle()
@@ -742,8 +924,10 @@ private fun MainAuthenticatedScaffold(
                     composable("profile") {
                         ProfileScreen(
                             userAccount = userAccount,
+                            currentLanguageCode = preferences.languageCode,
                             onEditProfile = { navController.navigate("edit_profile") },
                             onOpenSettings = { navController.navigate("settings") },
+                            onOpenLanguagePicker = { navController.navigate("language_picker") },
                             onOpenNotifications = { navController.navigate("notifications") },
                             onOpenSparks = { navController.navigate("sparks_history") },
                             onOpenTrustScore = { navController.navigate("trust_score") },
@@ -779,6 +963,7 @@ private fun MainAuthenticatedScaffold(
                             onBackClick = { navController.popBackStack() },
                             onThemeModeChanged = { mainViewModel.setThemeMode(it) },
                             onLanguageChanged = { mainViewModel.setLanguageCode(it) },
+                            onOpenLanguagePicker = { navController.navigate("language_picker") },
                             onNotificationToggle = { key, enabled ->
                                 mainViewModel.setNotificationPreference(key, enabled)
                             },
@@ -786,6 +971,20 @@ private fun MainAuthenticatedScaffold(
                             onOpenBlockedUsers = { navController.navigate("blocked_users") },
                             onLogout = onSignOut,
                             onDeleteAccount = { mainViewModel.deleteAccount() }
+                        )
+                    }
+
+                    composable("language_picker") {
+                        LanguageSelectionScreen(
+                            initialLanguageCode = preferences.languageCode,
+                            onLanguageSelected = { code ->
+                                scope.launch {
+                                    preferencesManager.setLanguageCode(code)
+                                    WorldLanguages.applyAppLocale(context, code)
+                                    navController.popBackStack()
+                                }
+                            },
+                            onBackClick = { navController.popBackStack() }
                         )
                     }
 

@@ -19,12 +19,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
@@ -54,7 +52,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.model.BlockedUser
 import com.example.data.model.ReportReason
@@ -66,40 +63,30 @@ import com.example.ui.components.ErrorStateView
 import com.example.ui.components.LoadingStateView
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.TestCircleTopBar
+import com.example.ui.i18n.LocalAppStrings
+import com.example.ui.i18n.LocalLocalizedExtras
+import com.example.ui.i18n.SectionCopy
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.viewmodel.UiState
 import com.example.util.DateTimeUtils
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 @Composable
 fun FaqScreen(onBackClick: () -> Unit) {
-    val faqs = remember {
-        listOf(
-            "What is a 12-tester, 14-day Testing Pack?" to
-                "A Testing Pack brings together 12 volunteer Android developers to test an app over 14 consecutive days with daily check-ins and honest feedback. The 14-day timer starts only once all 12 eligible volunteers join.",
-            "Does completing a Testing Pack guarantee Google Play approval?" to
-                "No. TestCircle provides genuine community testing collaboration, not guaranteed Play Store approval. Developers remain responsible for meeting Google Play's policies and testing requirements.",
-            "What are Sparks and how do they work?" to
-                "Sparks are virtual community recognition points earned from daily testing check-ins and constructive feedback. They have zero cash value, cannot be withdrawn or transferred, and are never awarded for Play Store ratings or positive reviews.",
-            "How is my Trust Score calculated?" to
-                "New verified accounts start at 50/100. Completing daily check-ins (+2) and finishing 14-day cycles (+5) increases your Trust Score, while leaving an active pack early reduces it (-5).",
-            "Can I report broken Play Store links or spam?" to
-                "Yes. Every app listing, chat message, and member profile includes a Report action. Reports are securely logged and queued for human review through support@testcircle.community."
-        )
-    }
-
+    val s = LocalAppStrings.current
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        TestCircleTopBar(title = "Frequently Asked Questions", onBackClick = onBackClick)
+        TestCircleTopBar(title = s.faqTitle, onBackClick = onBackClick)
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(faqs) { (q, a) ->
+            items(s.faqItems) { item ->
                 var expanded by remember { mutableStateOf(false) }
                 Card(
                     modifier = Modifier
@@ -116,7 +103,7 @@ fun FaqScreen(onBackClick: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = q,
+                                text = item.question,
                                 style = MaterialTheme.typography.titleSmall,
                                 modifier = Modifier.weight(1f)
                             )
@@ -129,7 +116,7 @@ fun FaqScreen(onBackClick: () -> Unit) {
                             Column {
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = a,
+                                    text = item.answer,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -144,54 +131,30 @@ fun FaqScreen(onBackClick: () -> Unit) {
 
 @Composable
 fun CommunityGuidelinesScreen(onBackClick: () -> Unit) {
+    val s = LocalAppStrings.current
     DocumentInfoScreen(
-        title = "Community Guidelines",
-        sections = listOf(
-            "Genuine Volunteer Collaboration" to
-                "All testing in TestCircle must be performed voluntarily by real developers. Never create duplicate accounts, automated bots, or fake tester entries.",
-            "No Paid or Incentivized Play Store Reviews" to
-                "Never request, offer, or exchange Sparks, money, or favors for 5-star ratings or positive Google Play reviews. Feedback must remain honest and constructive.",
-            "Respectful & Constructive Feedback" to
-                "Focus feedback on app functionality, usability, reproducible bugs, and actionable improvements. Harassment, hate speech, and spam are strictly prohibited.",
-            "Text-Only Pack Chat Safety" to
-                "Pack chat rooms are text-only. Sharing APK/EXE executables, spam links, or private personal contact information in public spaces is not allowed."
-        ),
+        title = s.communityGuidelinesLabel,
+        sections = s.guidelinesSections,
         onBackClick = onBackClick
     )
 }
 
 @Composable
 fun PrivacyPolicyScreen(onBackClick: () -> Unit) {
+    val s = LocalAppStrings.current
     DocumentInfoScreen(
-        title = "Privacy Policy",
-        sections = listOf(
-            "Information We Collect" to
-                "When you sign in with Google, TestCircle stores your Firebase user ID, display name, email address (kept private to your account), optional avatar URL, bio, 18+ age confirmation, and your voluntary app/pack testing records.",
-            "How We Use Your Data" to
-                "Your data is used strictly to operate community app discovery, 14-day Testing Packs, daily check-in timelines, Trust Score reliability metrics, notifications, and safety reporting. We never sell user data or run third-party ad trackers.",
-            "Public vs. Private Data Isolation" to
-                "Your email address, notification tokens, and Sparks ledger remain private to your authenticated account. Only your display name, optional bio, avatar, and public Trust Level are visible to fellow pack members.",
-            "Account & Data Deletion" to
-                "You can delete your TestCircle account and associated records anytime from Profile -> Delete Account & Data or Settings -> Delete Data."
-        ),
+        title = s.privacyPolicyLabel,
+        sections = s.privacySections,
         onBackClick = onBackClick
     )
 }
 
 @Composable
 fun TermsScreen(onBackClick: () -> Unit) {
+    val s = LocalAppStrings.current
     DocumentInfoScreen(
-        title = "Terms and Conditions",
-        sections = listOf(
-            "Eligibility (18+)" to
-                "TestCircle is restricted to users aged 18 or older. By creating a profile, you confirm you meet the minimum age requirement.",
-            "No Guarantee of Google Play Production Approval" to
-                "Joining or completing a 14-day Testing Pack does not guarantee Google Play Console production approval. App developers remain solely responsible for compliance with Google Play policies and testing criteria.",
-            "Virtual Sparks Disclaimer" to
-                "Sparks are non-monetary recognition points with zero cash value, no transferability, and no financial payout.",
-            "Moderation & Safety" to
-                "Abuse, broken-link, and spam reports submitted in-app are recorded for human review by the TestCircle support team at support@testcircle.community."
-        ),
+        title = s.termsConditionsLabel,
+        sections = s.termsSections,
         onBackClick = onBackClick
     )
 }
@@ -199,7 +162,7 @@ fun TermsScreen(onBackClick: () -> Unit) {
 @Composable
 private fun DocumentInfoScreen(
     title: String,
-    sections: List<Pair<String, String>>,
+    sections: List<SectionCopy>,
     onBackClick: () -> Unit
 ) {
     Column(
@@ -212,17 +175,17 @@ private fun DocumentInfoScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(sections) { (heading, body) ->
+            items(sections) { section ->
                 Card(
                     shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text(heading, style = MaterialTheme.typography.titleMedium)
+                        Text(section.heading, style = MaterialTheme.typography.titleMedium)
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = body,
+                            text = section.body,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -238,13 +201,14 @@ fun ContactSupportScreen(
     onBackClick: () -> Unit,
     onOpenReportIssue: () -> Unit
 ) {
+    val s = LocalAppStrings.current
     val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        TestCircleTopBar(title = "Contact Support", onBackClick = onBackClick)
+        TestCircleTopBar(title = s.contactSupportTitle, onBackClick = onBackClick)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -257,14 +221,14 @@ fun ContactSupportScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Human Support & Safety Review", style = MaterialTheme.typography.titleLarge)
+                    Text(s.humanSupportTitle, style = MaterialTheme.typography.titleLarge)
                     Text(
-                        text = "Need help with your Testing Pack, account deletion, or a community safety report? Contact our human support team directly.",
+                        text = s.humanSupportBody,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "Support Email: support@testcircle.community",
+                        text = s.supportEmailLine,
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -280,7 +244,7 @@ fun ContactSupportScreen(
                     ) {
                         Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Email Support Team")
+                        Text(s.emailSupportTeamBtn)
                     }
                     OutlinedButton(
                         onClick = onOpenReportIssue,
@@ -289,7 +253,7 @@ fun ContactSupportScreen(
                     ) {
                         Icon(Icons.Default.Flag, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Submit In-App Safety Report")
+                        Text(s.submitSafetyReportBtn)
                     }
                 }
             }
@@ -305,6 +269,8 @@ fun ReportIssueScreen(
     onBackClick: () -> Unit,
     onSubmitReport: suspend (ReportTargetType, String, ReportReason, String) -> Result<Unit>
 ) {
+    val s = LocalAppStrings.current
+    val extras = LocalLocalizedExtras.current
     val scope = rememberCoroutineScope()
     var targetType by remember { mutableStateOf(initialTargetType) }
     var targetId by remember { mutableStateOf(initialTargetId.ifBlank { "general" }) }
@@ -324,7 +290,7 @@ fun ReportIssueScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        TestCircleTopBar(title = "Report Issue", onBackClick = onBackClick)
+        TestCircleTopBar(title = s.reportIssueTitle, onBackClick = onBackClick)
 
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
@@ -344,7 +310,7 @@ fun ReportIssueScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "All reports are securely recorded and directed to our support process (support@testcircle.community) for human review.",
+                            text = s.reportInfoBanner,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
@@ -366,7 +332,7 @@ fun ReportIssueScreen(
                             Icon(Icons.Default.CheckCircle, contentDescription = null, tint = EmeraldSuccess)
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = "Report submitted for human review. Thank you for helping keep TestCircle safe and accurate.",
+                                text = s.reportSuccessBanner,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = EmeraldSuccess
                             )
@@ -376,7 +342,7 @@ fun ReportIssueScreen(
             }
 
             item {
-                Text("What are you reporting?", style = MaterialTheme.typography.titleSmall)
+                Text(s.whatReportingLabel, style = MaterialTheme.typography.titleSmall)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -386,14 +352,14 @@ fun ReportIssueScreen(
                         FilterChip(
                             selected = targetType == t,
                             onClick = { targetType = t },
-                            label = { Text(t.label) }
+                            label = { Text(s.reportTargetLabel(t)) }
                         )
                     }
                 }
             }
 
             item {
-                Text("Reason", style = MaterialTheme.typography.titleSmall)
+                Text(s.reasonLabel, style = MaterialTheme.typography.titleSmall)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -403,7 +369,7 @@ fun ReportIssueScreen(
                         FilterChip(
                             selected = reason == r,
                             onClick = { reason = r },
-                            label = { Text(r.label) }
+                            label = { Text(s.reportReasonLabel(r)) }
                         )
                     }
                 }
@@ -413,7 +379,7 @@ fun ReportIssueScreen(
                 OutlinedTextField(
                     value = targetId,
                     onValueChange = { targetId = it },
-                    label = { Text("Reference / Listing / Message ID *") },
+                    label = { Text(s.referenceIdLabel) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -423,8 +389,8 @@ fun ReportIssueScreen(
                 OutlinedTextField(
                     value = details,
                     onValueChange = { details = it },
-                    label = { Text("Details for Human Review *") },
-                    placeholder = { Text("Describe the broken URL, spam, or policy concern (min 10 characters)") },
+                    label = { Text(s.detailsReviewLabel) },
+                    placeholder = { Text(s.detailsReviewHint) },
                     minLines = 3,
                     maxLines = 5,
                     modifier = Modifier.fillMaxWidth().testTag("report_details_input")
@@ -456,7 +422,7 @@ fun ReportIssueScreen(
                                 details = ""
                                 submittedSuccess = true
                             }.onFailure { err ->
-                                errorMsg = friendlyFirestoreMessage(err, "Unable to submit report.")
+                                errorMsg = friendlyFirestoreMessage(err, extras.unableSubmitReportMsg)
                             }
                         }
                     },
@@ -465,28 +431,29 @@ fun ReportIssueScreen(
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     if (submitting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    else Text("Submit Report for Human Review")
+                    else Text(s.submitReportReviewBtn)
                 }
             }
 
             item {
-                Text("Your Submitted Reports", style = MaterialTheme.typography.titleMedium)
+                Text(s.yourSubmittedReportsTitle, style = MaterialTheme.typography.titleMedium)
             }
 
             when (myReportsState) {
-                is UiState.Loading -> item { LoadingStateView("Loading your reports...") }
+                is UiState.Loading -> item { LoadingStateView(s.loadingReports) }
                 is UiState.Error -> item { ErrorStateView(myReportsState.message) }
                 is UiState.Success -> {
                     if (myReportsState.data.isEmpty()) {
                         item {
                             Text(
-                                text = "You have not submitted any reports.",
+                                text = s.noSubmittedReports,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     } else {
                         items(myReportsState.data, key = { it.id }) { report ->
+                            val parsedType = ReportTargetType.entries.firstOrNull { it.name == report.targetType }
                             Card(
                                 shape = RoundedCornerShape(16.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -497,9 +464,12 @@ fun ReportIssueScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text(report.targetType, style = MaterialTheme.typography.titleSmall)
+                                        Text(
+                                            text = if (parsedType != null) s.reportTargetLabel(parsedType) else report.targetType,
+                                            style = MaterialTheme.typography.titleSmall
+                                        )
                                         StatusBadge(
-                                            label = "Queued for Human Review",
+                                            label = s.queuedReviewBadge,
                                             containerColor = MaterialTheme.colorScheme.primaryContainer,
                                             contentColor = MaterialTheme.colorScheme.primary
                                         )
@@ -527,23 +497,24 @@ fun BlockedUsersScreen(
     onBackClick: () -> Unit,
     onUnblockUser: (String) -> Unit
 ) {
+    val s = LocalAppStrings.current
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        TestCircleTopBar(title = "Blocked Users", onBackClick = onBackClick)
+        TestCircleTopBar(title = s.blockedUsersTitle, onBackClick = onBackClick)
 
         when (blockedUsersState) {
-            is UiState.Loading -> LoadingStateView("Loading blocked users...")
+            is UiState.Loading -> LoadingStateView(s.loadingBlockedUsers)
             is UiState.Error -> Box(Modifier.padding(16.dp)) { ErrorStateView(blockedUsersState.message) }
             is UiState.Success -> {
                 if (blockedUsersState.data.isEmpty()) {
                     Box(Modifier.padding(16.dp)) {
                         EmptyStateView(
                             icon = Icons.Default.Block,
-                            title = "No Blocked Users",
-                            subtitle = "Members you block from Pack Chat or Member Profiles will appear here."
+                            title = s.blockedUsersEmptyTitle,
+                            subtitle = s.blockedUsersEmptySubtitle
                         )
                     }
                 } else {
@@ -567,7 +538,11 @@ fun BlockedUsersScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(blocked.blockedUserName, style = MaterialTheme.typography.titleSmall)
                                         Text(
-                                            text = "Blocked ${DateTimeUtils.formatDate(blocked.createdAt)}",
+                                            text = String.format(
+                                                Locale.getDefault(),
+                                                s.blockedDateFormat,
+                                                DateTimeUtils.formatDate(blocked.createdAt)
+                                            ),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -576,7 +551,7 @@ fun BlockedUsersScreen(
                                         onClick = { onUnblockUser(blocked.blockedUserId) },
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
-                                        Text("Unblock")
+                                        Text(s.unblockBtn)
                                     }
                                 }
                             }

@@ -1,0 +1,28 @@
+<resources>
+    <string name="nav_home">હોમ</string>
+    <string name="nav_packs">ગ્રુપ્સ</string>
+    <string name="nav_my_apps">મારી એપ્સ</string>
+    <string name="nav_profile">પ્રોફાઇલ</string>
+    <string name="choose_language_title">તમારી ભાષા પસંદ કરો</string>
+    <string name="choose_language_subtitle">TestCircle માટે તમારી મનપસંદ ભાષા પસંદ કરો</string>
+    <string name="search_language_hint">ભાષા શોધો...</string>
+    <string name="continue_button">ચાલુ રાખો</string>
+    <string name="change_language">ભાષા બદલો</string>
+    <string name="apply_language">ભાષા લાગુ કરો</string>
+    <string name="welcome_title">TestCircle માં આપનું સ્વાગત છે</string>
+    <string name="sign_in_with_google">Google સાથે ચાલુ રાખો</string>
+    <string name="quick_apps_title">ક્વિક એપ્સ</string>
+    <string name="quick_apps_subtitle">સાથી ડેવલપર્સની એપ્સ ટેસ્ટ કરો અને કોઈન્સ કમાઓ!</string>
+    <string name="search_apps_hint">એપ્સ શોધો</string>
+    <string name="already_tested">ટેસ્ટ થઈ ગઈ ✓</string>
+    <string name="test_now">હવે ટેસ્ટ કરો</string>
+    <string name="groups_title">ગ્રુપ્સ</string>
+    <string name="groups_subtitle">16 ડેવલપર્સ × 14 દિવસનું પરસ્પર ટેસ્ટિંગ</string>
+    <string name="join_group_tab">ગ્રુપમાં જોડાઓ</string>
+    <string name="my_groups_tab">મારા ગ્રુપ્સ</string>
+    <string name="leave_group">ગ્રુપ છોડો</string>
+    <string name="my_apps_title">મારી એપ્સ</string>
+    <string name="profile_title">પ્રોફાઇલ</string>
+    <string name="logout">લોગ આઉટ</string>
+    <string name="settings_title">સેટિંગ્સ</string>
+</resources>

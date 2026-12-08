@@ -1,0 +1,28 @@
+<resources>
+    <string name="nav_home">முகப்பு</string>
+    <string name="nav_packs">குழுக்கள்</string>
+    <string name="nav_my_apps">என் செயலிகள்</string>
+    <string name="nav_profile">சுயவிவரம்</string>
+    <string name="choose_language_title">உங்கள் மொழியைத் தேர்ந்தெடுக்கவும்</string>
+    <string name="choose_language_subtitle">TestCircle-க்கான உங்கள் விருப்ப மொழியைத் தேர்ந்தெடுக்கவும்</string>
+    <string name="search_language_hint">மொழியைத் தேடு...</string>
+    <string name="continue_button">தொடரவும்</string>
+    <string name="change_language">மொழியை மாற்று</string>
+    <string name="apply_language">மொழியைப் பயன்படுத்து</string>
+    <string name="welcome_title">TestCircle-க்கு வரவேற்கிறோம்</string>
+    <string name="sign_in_with_google">Google உடன் தொடரவும்</string>
+    <string name="quick_apps_title">விரைவு செயலிகள்</string>
+    <string name="quick_apps_subtitle">சக டெவலப்பர்களின் செயலிகளைச் சோதித்து நாணயங்கள் பெறுங்கள்!</string>
+    <string name="search_apps_hint">செயலிகளைத் தேடு</string>
+    <string name="already_tested">சோதிக்கப்பட்டது ✓</string>
+    <string name="test_now">இப்போது சோதிக்கவும்</string>
+    <string name="groups_title">குழுக்கள்</string>
+    <string name="groups_subtitle">16 டெவலப்பர்கள் × 14 நாட்கள் பரஸ்பர சோதனை</string>
+    <string name="join_group_tab">குழுவில் சேர்</string>
+    <string name="my_groups_tab">என் குழுக்கள்</string>
+    <string name="leave_group">குழுவை விட்டு வெளியேறு</string>
+    <string name="my_apps_title">என் செயலிகள்</string>
+    <string name="profile_title">சுயவிவரம்</string>
+    <string name="logout">வெளியேறு</string>
+    <string name="settings_title">அமைப்புகள்</string>
+</resources>

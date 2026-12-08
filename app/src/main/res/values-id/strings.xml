@@ -1,0 +1,28 @@
+<resources>
+    <string name="nav_home">Beranda</string>
+    <string name="nav_packs">Grup</string>
+    <string name="nav_my_apps">Aplikasi Saya</string>
+    <string name="nav_profile">Profil</string>
+    <string name="choose_language_title">Pilih Bahasa Anda</string>
+    <string name="choose_language_subtitle">Pilih bahasa pilihan Anda untuk TestCircle</string>
+    <string name="search_language_hint">Cari bahasa...</string>
+    <string name="continue_button">Lanjutkan</string>
+    <string name="change_language">Ubah Bahasa</string>
+    <string name="apply_language">Terapkan Bahasa</string>
+    <string name="welcome_title">Selamat datang di TestCircle</string>
+    <string name="sign_in_with_google">Lanjutkan dengan Google</string>
+    <string name="quick_apps_title">Aplikasi Cepat</string>
+    <string name="quick_apps_subtitle">Uji aplikasi sesama developer dan dapatkan koin!</string>
+    <string name="search_apps_hint">Cari aplikasi</string>
+    <string name="already_tested">Sudah Diuji ✓</string>
+    <string name="test_now">Uji Sekarang</string>
+    <string name="groups_title">Grup</string>
+    <string name="groups_subtitle">16 dev × 14 hari pengujian bersama</string>
+    <string name="join_group_tab">Gabung Grup</string>
+    <string name="my_groups_tab">Grup Saya</string>
+    <string name="leave_group">KELUAR GRUP</string>
+    <string name="my_apps_title">Aplikasi Saya</string>
+    <string name="profile_title">Profil</string>
+    <string name="logout">Keluar</string>
+    <string name="settings_title">Pengaturan</string>
+</resources>

@@ -1,0 +1,41 @@
+<resources>
+    <string name="app_tagline">ابحث عن مختبرين. اختبروا معًا. ابنوا بشكل أفضل.</string>
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_packs">المجموعات</string>
+    <string name="nav_my_apps">تطبيقاتي</string>
+    <string name="nav_profile">الملف الشخصي</string>
+
+    <string name="choose_language_title">اختر لغتك</string>
+    <string name="choose_language_subtitle">اختر لغتك المفضلة لتطبيق TestCircle</string>
+    <string name="search_language_hint">ابحث عن لغة...</string>
+    <string name="continue_button">متابعة</string>
+    <string name="change_language">تغيير اللغة</string>
+    <string name="apply_language">تطبيق اللغة</string>
+
+    <string name="welcome_title">مرحبًا بك في TestCircle</string>
+    <string name="sign_in_with_google">المتابعة باستخدام Google</string>
+    <string name="signing_in">جارٍ تسجيل الدخول...</string>
+    <string name="privacy_policy">سياسة الخصوصية</string>
+    <string name="terms_and_conditions">الشروط والأحكام</string>
+    <string name="age_requirement_note">تتطلب المشاركة تأكيد أن العمر 18 عامًا فأكثر.</string>
+
+    <string name="quick_apps_title">التطبيقات السريعة</string>
+    <string name="quick_apps_subtitle">اختبر تطبيقات المطورين واكسب النقاط!</string>
+    <string name="search_apps_hint">ابحث عن التطبيقات</string>
+    <string name="already_tested">تم الاختبار ✓</string>
+    <string name="test_now">اختبر الآن</string>
+    <string name="your_app_badge">تطبيقك</string>
+
+    <string name="groups_title">المجموعات</string>
+    <string name="groups_subtitle">16 مطورًا × 14 يومًا من الاختبار المتبادل</string>
+    <string name="join_group_tab">انضم لمجموعة</string>
+    <string name="my_groups_tab">مجموعاتي</string>
+    <string name="leave_group">مغادرة المجموعة</string>
+
+    <string name="my_apps_title">تطبيقاتي</string>
+    <string name="add_app">إضافة تطبيق</string>
+    <string name="profile_title">الملف الشخصي</string>
+    <string name="logout">تسجيل الخروج</string>
+    <string name="settings_title">الإعدادات</string>
+    <string name="error_generic">حدث خطأ ما. يرجى المحاولة مرة أخرى.</string>
+</resources>

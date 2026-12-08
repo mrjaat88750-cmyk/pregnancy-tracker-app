@@ -20,6 +20,12 @@
         "totalCheckInsCount": { "type": "integer" },
         "fcmToken": { "type": "string", "description": "Optional FCM token" },
         "notificationsEnabled": { "type": "boolean" },
+        "onboardingComplete": { "type": "boolean", "description": "Whether 4-step Google Group onboarding is finished" },
+        "verifiedCleanDeveloper": { "type": "boolean", "description": "True after completing 14-day windows with zero uninstall warnings" },
+        "uninstallWarningsCount": { "type": "integer", "description": "Number of early uninstall violations on Home Screen apps" },
+        "earlyUninstallWarningActive": { "type": "boolean", "description": "True while a 24h warning is active" },
+        "warningMessage": { "type": "string", "description": "Active warning explanation" },
+        "warningDeadlineAt": { "type": "string", "format": "date-time", "description": "24h deadline to reinstall before app removal" },
         "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
       },
@@ -38,6 +44,7 @@
         "trustLevel": { "type": "string", "enum": ["NEWCOMER", "RELIABLE", "TRUSTED", "GUARDIAN"] },
         "packsJoinedCount": { "type": "integer" },
         "completedPacksCount": { "type": "integer" },
+        "verifiedCleanDeveloper": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -58,17 +65,57 @@
         "testingInstructions": { "type": "string" },
         "testingContact": { "type": "string" },
         "iconBase64": { "type": "string" },
-        "status": { "type": "string", "enum": ["DRAFT", "PUBLISHED"] },
+        "iconUrl": { "type": "string" },
+        "requiresTestLogin": { "type": "boolean" },
+        "testLoginEmail": { "type": "string" },
+        "testLoginPassword": { "type": "string" },
+        "playConsoleSetupCompleted": { "type": "boolean" },
+        "listingPlan": { "type": "string", "enum": ["FREE", "BASIC", "PREMIUM"] },
+        "targetTesters": { "type": "integer" },
+        "testedByUids": { "type": "array" },
+        "listedAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["DRAFT", "NOT_LISTED", "LISTED", "PUBLISHED"] },
         "volunteersCount": { "type": "integer" },
         "testingActivityCount": { "type": "integer" },
+        "ownerVerifiedClean": { "type": "boolean" },
+        "warningBannerMessage": { "type": "string" },
+        "warningIssuedAt": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "appName", "developerName", "packageName", "playStoreUrl", "description", "category", "testingInstructions", "status", "volunteersCount", "testingActivityCount", "createdAt", "updatedAt"]
     },
+    "InstallVerification": {
+      "title": "InstallVerification",
+      "description": "Tracks 3-step install, 30s test session, review confirmation, and 14-day retention window.",
+      "type": "object",
+      "properties": {
+        "appId": { "type": "string" },
+        "appName": { "type": "string" },
+        "packageName": { "type": "string" },
+        "appOwnerId": { "type": "string" },
+        "testerUid": { "type": "string" },
+        "testerName": { "type": "string" },
+        "source": { "type": "string", "enum": ["HOME", "GROUP"] },
+        "packId": { "type": "string" },
+        "step1Installed": { "type": "boolean" },
+        "step2Active40s": { "type": "boolean" },
+        "step2Active30s": { "type": "boolean" },
+        "step3ReviewConfirmed": { "type": "boolean" },
+        "coinsAwarded": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "VERIFIED", "UNINSTALLED_EARLY"] },
+        "verifiedAt": { "type": "string", "format": "date-time" },
+        "windowEndsAt": { "type": "string", "format": "date-time" },
+        "uninstalledDetectedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appId", "appName", "packageName", "appOwnerId", "testerUid", "source", "step1Installed", "step2Active40s", "step3ReviewConfirmed", "coinsAwarded", "status", "createdAt", "updatedAt"]
+    },
     "TestingPack": {
       "title": "TestingPack",
-      "description": "Structured 12-tester, 14-day community testing pack.",
+      "description": "Structured 16-developer, 14-day mutual community testing group.",
       "type": "object",
       "properties": {
         "creatorId": { "type": "string" },
@@ -82,9 +129,11 @@
         "targetTesters": { "type": "integer" },
         "joinedCount": { "type": "integer" },
         "durationDays": { "type": "integer" },
+        "entryCostSparks": { "type": "integer" },
         "status": { "type": "string", "enum": ["WAITING_FOR_MEMBERS", "READY_TO_START", "ACTIVE", "COMPLETED", "CANCELLED"] },
         "memberUids": { "type": "array" },
         "totalCheckIns": { "type": "integer" },
+        "testingStartsAt": { "type": "string", "format": "date-time" },
         "startDate": { "type": "string", "format": "date-time" },
         "endDate": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -101,8 +150,15 @@
         "userId": { "type": "string" },
         "displayName": { "type": "string" },
         "avatarUrl": { "type": "string" },
+        "appId": { "type": "string" },
+        "appName": { "type": "string" },
+        "developerName": { "type": "string" },
+        "appIconBase64": { "type": "string" },
+        "appIconUrl": { "type": "string" },
+        "playStoreUrl": { "type": "string" },
+        "installedAppIds": { "type": "array" },
         "role": { "type": "string", "enum": ["CREATOR", "TESTER"] },
-        "status": { "type": "string", "enum": ["ACTIVE", "LEFT", "INACTIVE"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "LEFT", "INACTIVE", "KICKED", "REMOVED"] },
         "checkInsCompleted": { "type": "integer" },
         "agreementAccepted": { "type": "boolean" },
         "joinedAt": { "type": "string", "format": "date-time" },
@@ -153,10 +209,11 @@
       "type": "object",
       "properties": {
         "userId": { "type": "string" },
-        "type": { "type": "string", "enum": ["NEW_PACK", "PACK_MEMBERSHIP", "PACK_STARTING", "DAILY_REMINDER", "NEW_FEEDBACK", "PACK_COMPLETED", "SECURITY_UPDATE"] },
+        "type": { "type": "string", "enum": ["NEW_PACK", "PACK_MEMBERSHIP", "PACK_STARTING", "PACK_STARTED", "DAILY_REMINDER", "NEW_FEEDBACK", "PACK_COMPLETED", "SECURITY_UPDATE", "SPARKS_EARNED", "NEW_TESTER", "UNINSTALL_WARNING", "GROUP_KICK_VIOLATION"] },
         "title": { "type": "string" },
         "body": { "type": "string" },
         "relatedId": { "type": "string" },
+        "sparksAmount": { "type": "integer" },
         "readFlag": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
@@ -169,8 +226,8 @@
       "properties": {
         "userId": { "type": "string" },
         "amount": { "type": "integer" },
-        "type": { "type": "string", "enum": ["EARN"] },
-        "reason": { "type": "string", "enum": ["DAILY_CHECKIN", "CONSTRUCTIVE_FEEDBACK", "PACK_COMPLETED", "WELCOME_ACTIVITY"] },
+        "type": { "type": "string", "enum": ["EARN", "SPEND"] },
+        "reason": { "type": "string", "enum": ["DAILY_CHECKIN", "CONSTRUCTIVE_FEEDBACK", "PACK_COMPLETED", "WELCOME_ACTIVITY", "EARLY_BIRD_BONUS", "APP_INSTALL_TEST", "GROUP_JOIN_FEE", "QUICK_APP_LISTING", "UNINSTALL_PENALTY", "GROUP_COMPLETE_BONUS", "DAILY_MISSED_PENALTY", "LEFT_EARLY_PENALTY", "GROUP_UNINSTALL_PENALTY"] },
         "description": { "type": "string" },
         "referenceId": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" }
@@ -249,9 +306,36 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["blockerId", "blockedUserId", "blockedUserName", "createdAt"]
+    },
+    "AppStats": {
+      "title": "AppStats",
+      "description": "Global signup and listed app counters for Early-Bird 500 user offer.",
+      "type": "object",
+      "properties": {
+        "totalUsers": { "type": "integer" },
+        "totalListedApps": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["totalUsers", "totalListedApps", "updatedAt"]
+    },
+    "ReviewHash": {
+      "title": "ReviewHash",
+      "description": "On-device OCR + SHA-256 hash fingerprint preventing duplicate review screenshots without cloud image storage.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "appId": { "type": "string" },
+        "appName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "appId", "appName", "createdAt"]
     }
   },
   "firestore": {
+    "/config/{docId}": {
+      "schema": { "$ref": "#/entities/AppStats" },
+      "description": "Global community stats document (appStats)."
+    },
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserAccount" },
       "description": "Private user account & settings owned strictly by userId."
@@ -264,9 +348,13 @@
       "schema": { "$ref": "#/entities/SubmittedApp" },
       "description": "Developer-submitted Android apps for community testing."
     },
+    "/installVerifications/{verificationId}": {
+      "schema": { "$ref": "#/entities/InstallVerification" },
+      "description": "3-step verification records keyed as {appId}_{testerUid}."
+    },
     "/testingPacks/{packId}": {
       "schema": { "$ref": "#/entities/TestingPack" },
-      "description": "Structured 12-tester, 14-day testing packs."
+      "description": "Structured 16-developer, 14-day testing groups."
     },
     "/packMembers/{memberDocId}": {
       "schema": { "$ref": "#/entities/PackMember" },
@@ -307,6 +395,10 @@
     "/blockedUsers/{blockId}": {
       "schema": { "$ref": "#/entities/BlockedUser" },
       "description": "User block records keyed as {blockerId}_{blockedUserId}."
+    },
+    "/reviewHashes/{hashId}": {
+      "schema": { "$ref": "#/entities/ReviewHash" },
+      "description": "64-char SHA-256 hash records of on-device verified review screenshots."
     }
   }
 }

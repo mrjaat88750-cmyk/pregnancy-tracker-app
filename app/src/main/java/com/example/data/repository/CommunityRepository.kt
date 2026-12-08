@@ -11,6 +11,8 @@ import com.example.data.model.UserReport
 import com.example.data.remote.FirebaseConfigHelper
 import com.example.data.remote.OperationType
 import com.example.data.remote.handleFirestoreError
+import com.example.ui.i18n.ActiveLanguageHolder
+import com.example.ui.i18n.localizedExtrasForCode
 import com.example.util.Validators
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
@@ -37,8 +39,10 @@ class CommunityRepository(
 
     private var lastMessageSentMillis = 0L
 
+    private fun x() = localizedExtrasForCode(ActiveLanguageHolder.code)
+
     private fun requireUserId(): String =
-        auth.currentUser?.uid ?: throw IllegalStateException("User must be signed in with Google.")
+        auth.currentUser?.uid ?: throw IllegalStateException(x().errSignInRequired)
 
     fun observeChatRoom(packId: String): Flow<ChatRoom?> = flow {
         require(packId.isNotBlank())
@@ -60,13 +64,14 @@ class CommunityRepository(
         )
     }
 
-    fun observeChatMessages(roomId: String, uid: String): Flow<List<ChatMessage>> = flow {
+    fun observeChatMessages(roomId: String, uid: String, limit: Long = 25L): Flow<List<ChatMessage>> = flow {
         require(roomId.isNotBlank() && uid.isNotBlank())
         val path = "chatMessages"
         emitAll(
             db.collection(path)
                 .whereEqualTo("roomId", roomId)
                 .whereArrayContains("memberUids", uid)
+                .limit(limit.coerceIn(10L, 150L))
                 .snapshots()
                 .map { snapshot ->
                     snapshot.toObjects(ChatMessage::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
@@ -94,23 +99,24 @@ class CommunityRepository(
     ): Result<Unit> {
         val path = "chatMessages"
         return try {
+            val lx = x()
             val uid = requireUserId()
             val cleanText = text.trim()
             require(cleanText.isNotEmpty() && cleanText.length <= 500) {
-                "Message must be between 1 and 500 characters."
+                lx.errChatMessageLength
             }
             if (Validators.containsBlockedChatContent(cleanText)) {
-                return Result.failure(IllegalArgumentException("Executable files, APKs, and archive links are not allowed in chat."))
+                return Result.failure(IllegalArgumentException(lx.errChatBlockedContent))
             }
             if (Validators.isSpamRepeatedText(cleanText)) {
-                return Result.failure(IllegalArgumentException("Please enter a constructive, readable message."))
+                return Result.failure(IllegalArgumentException(lx.errChatSpam))
             }
             val now = System.currentTimeMillis()
             if (now - lastMessageSentMillis < 2000L) {
-                return Result.failure(IllegalStateException("Please wait a moment before sending another message."))
+                return Result.failure(IllegalStateException(lx.errChatCooldown))
             }
             if (uid !in memberUids) {
-                return Result.failure(IllegalStateException("Only active pack members can send messages."))
+                return Result.failure(IllegalStateException(lx.errChatMembersOnly))
             }
 
             val msgRef = db.collection("chatMessages").document()
@@ -123,9 +129,9 @@ class CommunityRepository(
                     "roomId" to roomId,
                     "packId" to packId,
                     "senderId" to uid,
-                    "senderName" to senderName.ifBlank { "Tester" }.take(50),
+                    "senderName" to senderName.ifBlank { lx.testerFallbackLabel }.take(50),
                     "text" to cleanText,
-                    "memberUids" to memberUids.take(12),
+                    "memberUids" to memberUids.take(16),
                     "createdAt" to FieldValue.serverTimestamp()
                 )
             )
@@ -145,6 +151,49 @@ class CommunityRepository(
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, path)
             Result.failure(e)
+        }
+    }
+
+    suspend fun postSystemAlertMessage(
+        roomId: String,
+        packId: String,
+        text: String,
+        memberUids: List<String>
+    ): Result<Unit> {
+        val uid = auth.currentUser?.uid
+            ?: return Result.failure(IllegalStateException("User must be signed in."))
+        val cleanText = text.trim().take(500)
+        if (cleanText.isEmpty() || uid !in memberUids) return Result.success(Unit)
+        return try {
+            val msgRef = db.collection("chatMessages").document()
+            val roomRef = db.collection("chatRooms").document(roomId)
+            val batch = db.batch()
+            batch.set(
+                msgRef,
+                mapOf(
+                    "roomId" to roomId,
+                    "packId" to packId,
+                    "senderId" to uid,
+                    "senderName" to "System Alert",
+                    "text" to cleanText,
+                    "memberUids" to memberUids.distinct().take(16),
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.update(
+                roomRef,
+                mapOf(
+                    "lastMessageText" to cleanText.take(300),
+                    "lastMessageAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Result.success(Unit)
         }
     }
 
@@ -177,10 +226,11 @@ class CommunityRepository(
         blockedUserName: String,
         reason: String = ""
     ): Result<Unit> {
+        val lx = x()
         val uid = auth.currentUser?.uid
-            ?: return Result.failure(IllegalStateException("User must be signed in."))
+            ?: return Result.failure(IllegalStateException(lx.errSignInRequired))
         if (blockedUserId == uid) {
-            return Result.failure(IllegalArgumentException("You cannot block yourself."))
+            return Result.failure(IllegalArgumentException(lx.errCannotBlockSelf))
         }
         val blockId = "${uid}_$blockedUserId"
         val path = "blockedUsers/$blockId"
@@ -188,7 +238,7 @@ class CommunityRepository(
             val payload = mutableMapOf<String, Any>(
                 "blockerId" to uid,
                 "blockedUserId" to blockedUserId,
-                "blockedUserName" to blockedUserName.ifBlank { "Community Member" }.take(60),
+                "blockedUserName" to blockedUserName.ifBlank { lx.testerFallbackLabel }.take(60),
                 "createdAt" to FieldValue.serverTimestamp()
             )
             val cleanReason = reason.trim().take(200)
@@ -205,7 +255,7 @@ class CommunityRepository(
 
     suspend fun unblockUser(blockedUserId: String): Result<Unit> {
         val uid = auth.currentUser?.uid
-            ?: return Result.failure(IllegalStateException("User must be signed in."))
+            ?: return Result.failure(IllegalStateException(x().errSignInRequired))
         val blockId = "${uid}_$blockedUserId"
         val path = "blockedUsers/$blockId"
         return try {
@@ -251,11 +301,12 @@ class CommunityRepository(
     ): Result<Unit> {
         val path = "userReports"
         return try {
+            val lx = x()
             val uid = requireUserId()
             val cleanTarget = targetId.trim().take(160)
             val cleanDetails = details.trim().take(1000)
-            require(cleanTarget.isNotEmpty()) { "Target reference is required." }
-            require(cleanDetails.length >= 10) { "Please provide at least 10 characters explaining the issue for human review." }
+            require(cleanTarget.isNotEmpty()) { lx.errAppNotFound }
+            require(cleanDetails.length >= 10) { lx.errReportMinChars }
 
             db.collection(path).document().set(
                 mapOf(
@@ -274,6 +325,26 @@ class CommunityRepository(
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, path)
             Result.failure(e)
+        }
+    }
+
+    suspend fun cleanupExpiredChatMessages(uid: String, cutoffMillis: Long) {
+        if (uid.isBlank() || auth.currentUser?.uid != uid) return
+        runCatching {
+            val snap = db.collection("chatMessages")
+                .whereArrayContains("memberUids", uid)
+                .limit(60L)
+                .get()
+                .await()
+            val expiredMine = snap.documents.filter { doc ->
+                val createdAt = doc.getTimestamp("createdAt")?.toDate()?.time
+                doc.getString("senderId") == uid && createdAt != null && createdAt < cutoffMillis
+            }
+            if (expiredMine.isNotEmpty()) {
+                val batch = db.batch()
+                expiredMine.take(50).forEach { batch.delete(it.reference) }
+                batch.commit().await()
+            }
         }
     }
 }

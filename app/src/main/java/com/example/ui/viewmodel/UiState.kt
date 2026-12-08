@@ -28,7 +28,13 @@ fun <T> Flow<T>.asUiStateFlow(
             val root = unwrapFirestoreError(error)
             if (root is CancellationException) throw root
             Log.w(tag, fallbackError, root)
-            emit(UiState.Error(friendlyFirestoreMessage(root, fallbackError)))
+            val lang = com.example.ui.i18n.ActiveLanguageHolder.code
+            val localizedFallback = if (lang == "en") {
+                fallbackError
+            } else {
+                com.example.ui.i18n.localizedExtrasForCode(lang).errFailedLoadData
+            }
+            emit(UiState.Error(friendlyFirestoreMessage(root, localizedFallback)))
         }
         .stateIn(
             scope = scope,

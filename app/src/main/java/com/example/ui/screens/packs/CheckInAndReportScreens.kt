@@ -63,8 +63,8 @@ import com.example.ui.components.ErrorStateView
 import com.example.ui.components.LoadingStateView
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.TestCircleTopBar
-import com.example.ui.theme.AmberContainer
-import com.example.ui.theme.AmberWarning
+import com.example.ui.i18n.LocalAppStrings
+import com.example.ui.i18n.LocalLocalizedExtras
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.RoyalBlue
@@ -72,6 +72,7 @@ import com.example.ui.theme.SkyCyan
 import com.example.ui.viewmodel.UiState
 import com.example.util.DateTimeUtils
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 @Composable
 fun DailyCheckInScreen(
@@ -92,6 +93,8 @@ fun DailyCheckInScreen(
         suggestions: String
     ) -> Result<Int>
 ) {
+    val s = LocalAppStrings.current
+    val extras = LocalLocalizedExtras.current
     val scope = rememberCoroutineScope()
     var voluntaryConfirmed by remember { mutableStateOf(false) }
     var functionalityNotes by remember { mutableStateOf("") }
@@ -107,10 +110,13 @@ fun DailyCheckInScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        TestCircleTopBar(title = "Day $dayNumber Daily Check-in", onBackClick = onBackClick)
+        TestCircleTopBar(
+            title = String.format(Locale.getDefault(), s.dailyCheckinTopBarFormat, dayNumber),
+            onBackClick = onBackClick
+        )
 
         when (packState) {
-            is UiState.Loading -> LoadingStateView("Preparing check-in...")
+            is UiState.Loading -> LoadingStateView(s.preparingCheckin)
             is UiState.Error -> Box(Modifier.padding(16.dp)) { ErrorStateView(packState.message) }
             is UiState.Success -> {
                 val pack = packState.data
@@ -118,7 +124,7 @@ fun DailyCheckInScreen(
                 val alreadyCheckedIn = existingCheckIns.any { it.dayNumber == dayNumber }
 
                 if (pack == null) {
-                    Box(Modifier.padding(16.dp)) { ErrorStateView("Testing Pack not found.") }
+                    Box(Modifier.padding(16.dp)) { ErrorStateView(s.packNotFound) }
                 } else if (earnedSparksResult != null || alreadyCheckedIn) {
                     Column(
                         modifier = Modifier
@@ -129,26 +135,33 @@ fun DailyCheckInScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
-                            contentDescription = "Checked in",
+                            contentDescription = s.checkedInStatus,
                             tint = EmeraldSuccess,
                             modifier = Modifier.size(64.dp)
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
                             text = if (earnedSparksResult != null) {
-                                "Day $dayNumber Check-in Recorded!"
+                                String.format(Locale.getDefault(), s.dayCheckinRecordedFormat, dayNumber)
                             } else {
-                                "Day $dayNumber Already Completed"
+                                String.format(Locale.getDefault(), s.dayAlreadyCompletedFormat, dayNumber)
                             },
                             style = MaterialTheme.typography.headlineSmall,
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = if (earnedSparksResult != null) {
-                                "Thank you for sharing genuine testing feedback for ${pack.appName}. You earned +${earnedSparksResult} virtual Sparks for community participation."
-                            } else {
-                                "Duplicate daily check-ins are prevented so pack participation logs stay accurate."
+                            text = when {
+                                earnedSparksResult != null && earnedSparksResult!! > 0 ->
+                                    String.format(Locale.getDefault(), s.checkinEarnedCoinsFormat, earnedSparksResult!!)
+                                earnedSparksResult != null ->
+                                    String.format(
+                                        Locale.getDefault(),
+                                        s.checkinCompletedThanksFormat,
+                                        pack.appName,
+                                        pack.durationDays
+                                    )
+                                else -> s.checkinDuplicateNote
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -156,7 +169,7 @@ fun DailyCheckInScreen(
                         )
                         Spacer(modifier = Modifier.height(24.dp))
                         Button(onClick = onBackClick, shape = RoundedCornerShape(14.dp)) {
-                            Text("Back to Pack Timeline")
+                            Text(s.backToTimelineBtn)
                         }
                     }
                 } else {
@@ -178,12 +191,12 @@ fun DailyCheckInScreen(
                             ) {
                                 Column(modifier = Modifier.padding(16.dp)) {
                                     Text(
-                                        text = "${pack.appName} • Day $dayNumber",
+                                        text = String.format(Locale.getDefault(), s.appDayFormat, pack.appName, dayNumber),
                                         style = MaterialTheme.typography.titleMedium
                                     )
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
-                                        text = "Today's Testing Instructions:\n${pack.testingInstructions}",
+                                        text = "${s.todaysInstructionsLabel}\n${pack.testingInstructions}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -203,7 +216,7 @@ fun DailyCheckInScreen(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "Honest feedback only: TestCircle never verifies device app usage externally and never rewards positive Play Store ratings or 5-star reviews.",
+                                        text = s.honestFeedbackNotice,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
@@ -213,8 +226,8 @@ fun DailyCheckInScreen(
                             OutlinedTextField(
                                 value = functionalityNotes,
                                 onValueChange = { functionalityNotes = it },
-                                label = { Text("App Functionality Notes *") },
-                                placeholder = { Text("What flows did you test today and how did they behave?") },
+                                label = { Text(s.functionalityInputLabel) },
+                                placeholder = { Text(s.functionalityInputHint) },
                                 minLines = 2,
                                 maxLines = 4,
                                 modifier = Modifier.fillMaxWidth().testTag("checkin_functionality_input")
@@ -223,8 +236,8 @@ fun DailyCheckInScreen(
                             OutlinedTextField(
                                 value = usabilityFeedback,
                                 onValueChange = { usabilityFeedback = it },
-                                label = { Text("Usability Feedback *") },
-                                placeholder = { Text("Was navigation clear, responsive, and easy to understand?") },
+                                label = { Text(s.usabilityInputLabel) },
+                                placeholder = { Text(s.usabilityInputHint) },
                                 minLines = 2,
                                 maxLines = 4,
                                 modifier = Modifier.fillMaxWidth().testTag("checkin_usability_input")
@@ -233,8 +246,8 @@ fun DailyCheckInScreen(
                             OutlinedTextField(
                                 value = bugsEncountered,
                                 onValueChange = { bugsEncountered = it },
-                                label = { Text("Bugs Encountered (Optional)") },
-                                placeholder = { Text("Crashes, layout overlaps, slow loading, or edge cases") },
+                                label = { Text(s.bugsInputLabel) },
+                                placeholder = { Text(s.bugsInputHint) },
                                 minLines = 2,
                                 maxLines = 4,
                                 modifier = Modifier.fillMaxWidth().testTag("checkin_bugs_input")
@@ -243,8 +256,8 @@ fun DailyCheckInScreen(
                             OutlinedTextField(
                                 value = suggestions,
                                 onValueChange = { suggestions = it },
-                                label = { Text("Suggestions for Improvement (Optional)") },
-                                placeholder = { Text("Actionable UX or feature suggestions for the developer") },
+                                label = { Text(s.suggestionsInputLabel) },
+                                placeholder = { Text(s.suggestionsInputHint) },
                                 minLines = 2,
                                 maxLines = 4,
                                 modifier = Modifier.fillMaxWidth().testTag("checkin_suggestions_input")
@@ -257,7 +270,7 @@ fun DailyCheckInScreen(
                                     modifier = Modifier.testTag("checkin_voluntary_checkbox")
                                 )
                                 Text(
-                                    text = "I confirm this check-in reflects my genuine, voluntary testing participation today.",
+                                    text = s.voluntaryCheckinCheckbox,
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -297,7 +310,7 @@ fun DailyCheckInScreen(
                                         submitting = false
                                         res.onSuccess { earned -> earnedSparksResult = earned }
                                             .onFailure { err ->
-                                                errorMessage = friendlyFirestoreMessage(err, "Unable to submit daily check-in.")
+                                                errorMessage = friendlyFirestoreMessage(err, extras.unableSubmitCheckinMsg)
                                             }
                                     }
                                 },
@@ -314,7 +327,7 @@ fun DailyCheckInScreen(
                                         strokeWidth = 2.dp
                                     )
                                 } else {
-                                    Text("Submit Day $dayNumber Check-in")
+                                    Text(String.format(Locale.getDefault(), s.submitDayCheckinFormat, dayNumber))
                                 }
                             }
                             Spacer(modifier = Modifier.height(24.dp))
@@ -333,12 +346,13 @@ fun TestingReportScreen(
     feedbackState: UiState<List<TestingFeedback>>,
     onBackClick: () -> Unit
 ) {
+    val s = LocalAppStrings.current
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        TestCircleTopBar(title = "Testing Report", onBackClick = onBackClick)
+        TestCircleTopBar(title = s.testingReportTitle, onBackClick = onBackClick)
 
         val packs = (myPacksState as? UiState.Success)?.data.orEmpty()
         val checkIns = (checkInsState as? UiState.Success)?.data.orEmpty()
@@ -350,7 +364,7 @@ fun TestingReportScreen(
         val expectedDays = packs
             .filter { it.status == PackStatus.ACTIVE.name || it.status == PackStatus.COMPLETED.name }
             .sumOf {
-                if (it.status == PackStatus.COMPLETED.name) 14
+                if (it.status == PackStatus.COMPLETED.name) it.durationDays.coerceIn(14, 15)
                 else DateTimeUtils.computeCurrentPackDay(it)
             }
         val missedDays = (expectedDays - participationDays).coerceAtLeast(0)
@@ -360,27 +374,25 @@ fun TestingReportScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Stat Grid
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    ReportStatCard("Active Packs", activePacks.toString(), Modifier.weight(1f))
-                    ReportStatCard("Completed", completedPacks.toString(), Modifier.weight(1f))
+                    ReportStatCard(s.activePacksLabel, activePacks.toString(), Modifier.weight(1f))
+                    ReportStatCard(s.statusCompleted, completedPacks.toString(), Modifier.weight(1f))
                 }
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    ReportStatCard("Check-ins", participationDays.toString(), Modifier.weight(1f))
-                    ReportStatCard("Feedback Sent", feedback.size.toString(), Modifier.weight(1f))
-                    ReportStatCard("Missed Days", missedDays.toString(), Modifier.weight(1f))
+                    ReportStatCard(s.checkInsLabel, participationDays.toString(), Modifier.weight(1f))
+                    ReportStatCard(s.feedbackSentLabel, feedback.size.toString(), Modifier.weight(1f))
+                    ReportStatCard(s.missedDaysLabel, missedDays.toString(), Modifier.weight(1f))
                 }
             }
 
-            // Progress Bar Card
             item {
                 Card(
                     shape = RoundedCornerShape(18.dp),
@@ -392,7 +404,7 @@ fun TestingReportScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Overall Testing Consistency", style = MaterialTheme.typography.titleSmall)
+                            Text(s.overallConsistencyLabel, style = MaterialTheme.typography.titleSmall)
                             Text("${(completionRatio * 100).toInt()}%", style = MaterialTheme.typography.titleSmall)
                         }
                         Spacer(modifier = Modifier.height(8.dp))
@@ -407,7 +419,6 @@ fun TestingReportScreen(
                 }
             }
 
-            // Calendar-style 14-day Activity Grid
             item {
                 Card(
                     shape = RoundedCornerShape(18.dp),
@@ -415,10 +426,10 @@ fun TestingReportScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("14-Day Cycle Activity Grid", style = MaterialTheme.typography.titleMedium)
+                        Text(s.cycleActivityGridTitle, style = MaterialTheme.typography.titleMedium)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Completed days across your Testing Packs",
+                            text = s.cycleActivityGridSubtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -428,7 +439,7 @@ fun TestingReportScreen(
                             (1..14).chunked(7).forEach { week ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     week.forEach { day ->
                                         val hit = day in completedDayNumbers
@@ -444,7 +455,7 @@ fun TestingReportScreen(
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
-                                                text = "D$day",
+                                                text = "${s.dayShortPrefix}$day",
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = if (hit) FontWeight.Bold else FontWeight.Normal,
                                                 color = if (hit) EmeraldSuccess else MaterialTheme.colorScheme.onSurfaceVariant
@@ -458,7 +469,6 @@ fun TestingReportScreen(
                 }
             }
 
-            // Simple Canvas Bar Chart by Day
             item {
                 Card(
                     shape = RoundedCornerShape(18.dp),
@@ -466,7 +476,7 @@ fun TestingReportScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Check-in Distribution (Days 1–14)", style = MaterialTheme.typography.titleMedium)
+                        Text(s.checkinDistributionTitle, style = MaterialTheme.typography.titleMedium)
                         Spacer(modifier = Modifier.height(12.dp))
                         val countsByDay = (1..14).map { d -> checkIns.count { it.dayNumber == d } }
                         val maxCount = (countsByDay.maxOrNull() ?: 1).coerceAtLeast(1)
@@ -504,25 +514,24 @@ fun TestingReportScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Day 1", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Day 7", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Day 14", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(String.format(Locale.getDefault(), s.dayNumberFormat, 1), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(String.format(Locale.getDefault(), s.dayNumberFormat, 7), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(String.format(Locale.getDefault(), s.dayNumberFormat, 14), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
 
-            // History list
             item {
-                Text("Daily Check-in History", style = MaterialTheme.typography.titleLarge)
+                Text(s.dailyCheckinHistoryTitle, style = MaterialTheme.typography.titleLarge)
             }
 
             if (checkIns.isEmpty()) {
                 item {
                     EmptyStateView(
                         icon = Icons.Default.EventAvailable,
-                        title = "No Check-ins Logged Yet",
-                        subtitle = "Your completed daily check-ins and feedback logs across all Testing Packs will appear here."
+                        title = s.noCheckinsTitle,
+                        subtitle = s.noCheckinsSubtitle
                     )
                 }
             } else {
@@ -538,7 +547,7 @@ fun TestingReportScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 StatusBadge(
-                                    label = "Day ${checkIn.dayNumber}",
+                                    label = String.format(Locale.getDefault(), s.dayNumberFormat, checkIn.dayNumber),
                                     containerColor = EmeraldContainer,
                                     contentColor = EmeraldSuccess
                                 )
@@ -551,7 +560,7 @@ fun TestingReportScreen(
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(checkIn.functionalityNotes, style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                "Usability: ${checkIn.usabilityFeedback}",
+                                String.format(Locale.getDefault(), s.usabilityFormat, checkIn.usabilityFeedback),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

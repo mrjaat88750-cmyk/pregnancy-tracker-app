@@ -30,10 +30,13 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -71,6 +74,8 @@ import coil.compose.AsyncImage
 import com.example.data.model.PackStatus
 import com.example.data.model.SubmittedApp
 import com.example.data.model.TestingPack
+import com.example.ui.i18n.AppStrings
+import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.AmberWarning
 import com.example.ui.theme.CyanContainer
@@ -87,17 +92,17 @@ import com.example.util.DateTimeUtils
 
 data class BottomNavTab(
     val route: String,
-    val label: String,
+    val labelSelector: (AppStrings) -> String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
     val testTag: String
 )
 
 val mainBottomTabs = listOf(
-    BottomNavTab("home", "Home", Icons.Filled.Home, Icons.Outlined.Home, "nav_home"),
-    BottomNavTab("packs", "Packs", Icons.Filled.Groups, Icons.Outlined.Groups, "nav_packs"),
-    BottomNavTab("my_apps", "My Apps", Icons.Filled.Apps, Icons.Outlined.Apps, "nav_my_apps"),
-    BottomNavTab("profile", "Profile", Icons.Filled.Person, Icons.Outlined.Person, "nav_profile")
+    BottomNavTab("home", { it.navHome }, Icons.Filled.Home, Icons.Outlined.Home, "nav_home"),
+    BottomNavTab("packs", { it.navGroups }, Icons.Filled.Groups, Icons.Outlined.Groups, "nav_packs"),
+    BottomNavTab("my_apps", { it.navMyApps }, Icons.Filled.Apps, Icons.Outlined.Apps, "nav_my_apps"),
+    BottomNavTab("profile", { it.navProfile }, Icons.Filled.Person, Icons.Outlined.Person, "nav_profile")
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -118,13 +123,14 @@ fun TestCircleTopBar(
         },
         navigationIcon = {
             if (onBackClick != null) {
+                val s = LocalAppStrings.current
                 IconButton(
                     onClick = onBackClick,
                     modifier = Modifier.testTag("top_bar_back_button")
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Navigate back"
+                        contentDescription = s.back
                     )
                 }
             }
@@ -140,8 +146,10 @@ fun TestCircleTopBar(
 @Composable
 fun TestCircleBottomBar(
     currentRoute: String?,
+    showGroupsBadge: Boolean = false,
     onSelectRoute: (String) -> Unit
 ) {
+    val s = LocalAppStrings.current
     Surface(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 4.dp,
@@ -157,6 +165,7 @@ fun TestCircleBottomBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             mainBottomTabs.forEach { tab ->
+                val label = tab.labelSelector(s)
                 val selected = currentRoute == tab.route
                 val bgColor = if (selected) {
                     MaterialTheme.colorScheme.primaryContainer
@@ -177,18 +186,28 @@ fun TestCircleBottomBar(
                         .testTag(tab.testTag),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Icon(
-                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                        contentDescription = tab.label,
-                        tint = contentColor,
-                        modifier = Modifier.size(22.dp)
-                    )
+                    BadgedBox(
+                        badge = {
+                            if (tab.route == "packs" && showGroupsBadge) {
+                                Badge(containerColor = RoseDanger)
+                            }
+                        }
+                    ) {
+                        Icon(
+                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                            contentDescription = label,
+                            tint = contentColor,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = tab.label,
+                        text = label,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = contentColor
+                        color = contentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -199,24 +218,35 @@ fun TestCircleBottomBar(
 @Composable
 fun TestCircleNavRail(
     currentRoute: String?,
+    showGroupsBadge: Boolean = false,
     onSelectRoute: (String) -> Unit
 ) {
+    val s = LocalAppStrings.current
     NavigationRail(
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Spacer(modifier = Modifier.height(16.dp))
         mainBottomTabs.forEach { tab ->
+            val label = tab.labelSelector(s)
             val selected = currentRoute == tab.route
             NavigationRailItem(
                 selected = selected,
                 onClick = { onSelectRoute(tab.route) },
                 icon = {
-                    Icon(
-                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                        contentDescription = tab.label
-                    )
+                    BadgedBox(
+                        badge = {
+                            if (tab.route == "packs" && showGroupsBadge) {
+                                Badge(containerColor = RoseDanger)
+                            }
+                        }
+                    ) {
+                        Icon(
+                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                            contentDescription = label
+                        )
+                    }
                 },
-                label = { Text(tab.label) },
+                label = { Text(label) },
                 modifier = Modifier.testTag(tab.testTag)
             )
         }
@@ -226,7 +256,8 @@ fun TestCircleNavRail(
 @Composable
 fun AppIconAvatar(
     appName: String,
-    iconBase64: String,
+    iconBase64: String = "",
+    iconUrl: String = "",
     size: Dp = 52.dp,
     cornerRadius: Dp = 14.dp
 ) {
@@ -237,6 +268,7 @@ fun AppIconAvatar(
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
         }.getOrNull()
     }
+    val initials = appName.trim().take(2).uppercase().ifEmpty { "TC" }
 
     if (decodedBitmap != null) {
         Image(
@@ -247,8 +279,28 @@ fun AppIconAvatar(
                 .clip(RoundedCornerShape(cornerRadius)),
             contentScale = ContentScale.Crop
         )
+    } else if (iconUrl.isNotBlank()) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(RoundedCornerShape(cornerRadius))
+                .background(Brush.linearGradient(listOf(RoyalBlue, SkyCyan))),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = initials,
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            AsyncImage(
+                model = iconUrl,
+                contentDescription = "$appName icon",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        }
     } else {
-        val initials = appName.trim().take(2).uppercase().ifEmpty { "TC" }
         Box(
             modifier = Modifier
                 .size(size)
@@ -332,7 +384,43 @@ fun StatusBadge(
 }
 
 @Composable
+fun VerifiedCleanDeveloperBadge(
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
+) {
+    val s = LocalAppStrings.current
+    Surface(
+        color = EmeraldContainer,
+        shape = RoundedCornerShape(50),
+        border = BorderStroke(1.dp, EmeraldSuccess.copy(alpha = 0.45f)),
+        modifier = modifier.testTag("verified_clean_developer_badge")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Verified,
+                contentDescription = s.verifiedCleanDevShort,
+                tint = EmeraldSuccess,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = if (compact) s.verifiedCleanDevShort else s.verifiedCleanDev,
+                color = EmeraldSuccess,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
 fun PackStatusChip(statusRaw: String) {
+    val s = LocalAppStrings.current
     val status = PackStatus.fromString(statusRaw)
     val (bg, fg) = when (status) {
         PackStatus.WAITING_FOR_MEMBERS -> AmberContainer to AmberWarning
@@ -341,7 +429,7 @@ fun PackStatusChip(statusRaw: String) {
         PackStatus.COMPLETED -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.primary
         PackStatus.CANCELLED -> RoseContainer to RoseDanger
     }
-    StatusBadge(label = status.label, containerColor = bg, contentColor = fg)
+    StatusBadge(label = s.packStatusLabel(status), containerColor = bg, contentColor = fg)
 }
 
 @Composable
@@ -370,6 +458,7 @@ fun AppListingCard(
     onViewDetails: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val s = LocalAppStrings.current
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -382,7 +471,7 @@ fun AppListingCard(
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AppIconAvatar(appName = app.appName, iconBase64 = app.iconBase64, size = 54.dp)
+                AppIconAvatar(appName = app.appName, iconBase64 = app.iconBase64, iconUrl = app.iconUrl, size = 54.dp)
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -392,7 +481,7 @@ fun AppListingCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "by ${app.developerName}",
+                        text = s.byDeveloper(app.developerName),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -400,7 +489,7 @@ fun AppListingCard(
                     )
                 }
                 StatusBadge(
-                    label = app.category,
+                    label = s.appCategoryLabel(app.category),
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                 )
@@ -420,7 +509,7 @@ fun AppListingCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 StatusBadge(
-                    label = "${app.volunteersCount} volunteers • Open for testing",
+                    label = String.format(s.volunteersOpenFormat, app.volunteersCount),
                     containerColor = EmeraldContainer,
                     contentColor = EmeraldSuccess
                 )
@@ -429,7 +518,7 @@ fun AppListingCard(
                     modifier = Modifier.testTag("view_app_${app.id}"),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("View Details")
+                    Text(s.viewDetailsBtn)
                 }
             }
         }
@@ -443,6 +532,7 @@ fun TestingPackCard(
     onOpenPack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val s = LocalAppStrings.current
     val isMember = currentUserId in pack.memberUids
     val progress = (pack.joinedCount.toFloat() / pack.targetTesters.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
     Card(
@@ -462,7 +552,7 @@ fun TestingPackCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "PACK #${pack.id.take(6).uppercase()}",
+                    text = String.format(s.packIdFormat, pack.id.take(6).uppercase()),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -476,7 +566,7 @@ fun TestingPackCard(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${pack.appName} • ${pack.appCategory} • 14-day cycle",
+                text = String.format(s.cycle14DayFormat, pack.appName, s.appCategoryLabel(pack.appCategory)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -486,7 +576,7 @@ fun TestingPackCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "${pack.joinedCount} / ${pack.targetTesters} volunteer testers",
+                    text = String.format(s.volunteerTestersFormat, pack.joinedCount, pack.targetTesters),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -498,7 +588,7 @@ fun TestingPackCard(
                     )
                 } else {
                     Text(
-                        text = "Starts at 12 members",
+                        text = String.format(s.startsAtDevsFormat, pack.targetTesters),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -521,7 +611,7 @@ fun TestingPackCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (isMember) "You are a member" else "Open for eligible volunteers",
+                    text = if (isMember) s.youAreMember else s.openForVolunteers,
                     style = MaterialTheme.typography.labelMedium,
                     color = if (isMember) EmeraldSuccess else MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -532,7 +622,7 @@ fun TestingPackCard(
                         containerColor = MaterialTheme.colorScheme.primary
                     )
                 ) {
-                    Text(if (isMember) "Open Pack" else "View & Join")
+                    Text(if (isMember) s.openPackBtn else s.viewJoinBtn)
                 }
             }
         }
@@ -540,7 +630,8 @@ fun TestingPackCard(
 }
 
 @Composable
-fun LoadingStateView(message: String = "Loading TestCircle data...") {
+fun LoadingStateView(message: String? = null) {
+    val s = LocalAppStrings.current
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -551,7 +642,7 @@ fun LoadingStateView(message: String = "Loading TestCircle data...") {
             CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = message,
+                text = message ?: s.loadingData,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -618,6 +709,7 @@ fun EmptyStateView(
 
 @Composable
 fun ErrorStateView(message: String, onRetry: (() -> Unit)? = null) {
+    val s = LocalAppStrings.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -631,7 +723,7 @@ fun ErrorStateView(message: String, onRetry: (() -> Unit)? = null) {
         ) {
             Icon(
                 imageVector = Icons.Default.ErrorOutline,
-                contentDescription = "Error",
+                contentDescription = s.errorGeneric,
                 tint = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier.size(32.dp)
             )
@@ -645,7 +737,7 @@ fun ErrorStateView(message: String, onRetry: (() -> Unit)? = null) {
             if (onRetry != null) {
                 Spacer(modifier = Modifier.height(12.dp))
                 OutlinedButton(onClick = onRetry) {
-                    Text("Retry")
+                    Text(s.retry)
                 }
             }
         }

@@ -68,6 +68,35 @@ jobs:
           restore-keys: |
             robolectric-m2-${{ runner.os }}-
 
+      - name: Ensure release keystore exists for release signing
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          SECRET_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          KEYSTORE_FILE="${{ github.workspace }}/my-upload-key.jks"
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$SECRET_STORE_PASSWORD" ] && [ -n "$SECRET_KEY_PASSWORD" ]; then
+            echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_FILE"
+            echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$SECRET_STORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$SECRET_KEY_PASSWORD" >> "$GITHUB_ENV"
+          else
+            EPHEMERAL_PASS="$(openssl rand -hex 16)"
+            rm -f "$KEYSTORE_FILE"
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_FILE" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -alias upload \
+              -storepass "$EPHEMERAL_PASS" \
+              -keypass "$EPHEMERAL_PASS" \
+              -dname "CN=TestCircle, OU=Dev, O=TestCircle, L=Barmer, S=Rajasthan, C=IN"
+            echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$EPHEMERAL_PASS" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$EPHEMERAL_PASS" >> "$GITHUB_ENV"
+          fi
+
       - name: Verify Gradle and Java environment
         run: ./gradlew --version
 
@@ -75,16 +104,28 @@ jobs:
         continue-on-error: true
         run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
 
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+      - name: Build Debug APK and Release AAB
+        run: ./gradlew assembleDebug bundleRelease --no-daemon --stacktrace
 
-      - name: Verify APK output exists
-        run: ls -lh app/build/outputs/apk/debug/app-debug.apk
+      - name: Copy APK and AAB to public folder
+        run: |
+          mkdir -p public
+          cp app/build/outputs/apk/debug/app-debug.apk public/TestCircle-debug.apk
+          cp app/build/outputs/bundle/release/app-release.aab public/TestCircle-release.aab
+          ls -lh public/TestCircle-debug.apk public/TestCircle-release.aab
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: testcircle-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: public/TestCircle-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Release AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: testcircle-release-aab
+          path: public/TestCircle-release.aab
           if-no-files-found: error
           retention-days: 30

@@ -1,0 +1,41 @@
+<resources>
+    <string name="app_tagline">Encuentra testers. Probad juntos. Construid mejor.</string>
+    <string name="nav_home">Inicio</string>
+    <string name="nav_packs">Grupos</string>
+    <string name="nav_my_apps">Mis Apps</string>
+    <string name="nav_profile">Perfil</string>
+
+    <string name="choose_language_title">Elige tu idioma</string>
+    <string name="choose_language_subtitle">Selecciona tu idioma preferido para TestCircle</string>
+    <string name="search_language_hint">Buscar idioma...</string>
+    <string name="continue_button">Continuar</string>
+    <string name="change_language">Cambiar idioma</string>
+    <string name="apply_language">Aplicar idioma</string>
+
+    <string name="welcome_title">Bienvenido a TestCircle</string>
+    <string name="sign_in_with_google">Continuar con Google</string>
+    <string name="signing_in">Iniciando sesión...</string>
+    <string name="privacy_policy">Política de privacidad</string>
+    <string name="terms_and_conditions">Términos y condiciones</string>
+    <string name="age_requirement_note">La participación requiere confirmar ser mayor de 18 años.</string>
+
+    <string name="quick_apps_title">Apps Rápidas</string>
+    <string name="quick_apps_subtitle">¡Prueba apps de otros desarrolladores y gana monedas!</string>
+    <string name="search_apps_hint">Buscar apps</string>
+    <string name="already_tested">Ya probada ✓</string>
+    <string name="test_now">Probar ahora</string>
+    <string name="your_app_badge">Tu App</string>
+
+    <string name="groups_title">Grupos</string>
+    <string name="groups_subtitle">16 desarrolladores × 14 días de prueba mutua</string>
+    <string name="join_group_tab">Unirse a un grupo</string>
+    <string name="my_groups_tab">Mis Grupos</string>
+    <string name="leave_group">ABANDONAR GRUPO</string>
+
+    <string name="my_apps_title">Mis Apps</string>
+    <string name="add_app">Añadir App</string>
+    <string name="profile_title">Perfil</string>
+    <string name="logout">Cerrar sesión</string>
+    <string name="settings_title">Ajustes</string>
+    <string name="error_generic">Algo salió mal. Inténtalo de nuevo.</string>
+</resources>

@@ -16,6 +16,10 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.email == 'mrjaat88750@gmail.com';
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -47,12 +51,18 @@ service cloud.firestore {
              isValidOptionalString(data, 'fcmToken', 500) &&
              data.ageConfirmed18Plus is bool && data.ageConfirmed18Plus == true &&
              data.privacyConsentAccepted is bool && data.privacyConsentAccepted == true &&
-             data.sparksBalance is int && data.sparksBalance >= 0 && data.sparksBalance <= 1000000 &&
+             data.sparksBalance is int && data.sparksBalance >= 0 && data.sparksBalance <= 1000000000 &&
              data.trustScore is int && data.trustScore >= 0 && data.trustScore <= 100 &&
              data.trustLevel in ['NEWCOMER', 'RELIABLE', 'TRUSTED', 'GUARDIAN'] &&
              data.packsJoinedCount is int && data.packsJoinedCount >= 0 && data.packsJoinedCount <= 1000 &&
              data.completedPacksCount is int && data.completedPacksCount >= 0 && data.completedPacksCount <= 1000 &&
              data.totalCheckInsCount is int && data.totalCheckInsCount >= 0 && data.totalCheckInsCount <= 10000 &&
+             (!('onboardingComplete' in data) || data.onboardingComplete is bool) &&
+             (!('verifiedCleanDeveloper' in data) || data.verifiedCleanDeveloper is bool) &&
+             (!('uninstallWarningsCount' in data) || (data.uninstallWarningsCount is int && data.uninstallWarningsCount >= 0 && data.uninstallWarningsCount <= 100)) &&
+             (!('earlyUninstallWarningActive' in data) || data.earlyUninstallWarningActive is bool) &&
+             isValidOptionalString(data, 'warningMessage', 300) &&
+             (!('warningDeadlineAt' in data) || data.warningDeadlineAt is timestamp) &&
              data.notificationsEnabled is bool;
     }
 
@@ -64,25 +74,58 @@ service cloud.firestore {
              data.trustScore is int && data.trustScore >= 0 && data.trustScore <= 100 &&
              data.trustLevel in ['NEWCOMER', 'RELIABLE', 'TRUSTED', 'GUARDIAN'] &&
              data.packsJoinedCount is int && data.packsJoinedCount >= 0 && data.packsJoinedCount <= 1000 &&
-             data.completedPacksCount is int && data.completedPacksCount >= 0 && data.completedPacksCount <= 1000;
+             data.completedPacksCount is int && data.completedPacksCount >= 0 && data.completedPacksCount <= 1000 &&
+             (!('verifiedCleanDeveloper' in data) || data.verifiedCleanDeveloper is bool);
     }
 
     function isValidApp(data) {
       return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
              data.appName is string && data.appName.size() >= 2 && data.appName.size() <= 60 &&
              data.developerName is string && data.developerName.size() >= 2 && data.developerName.size() <= 60 &&
-             data.packageName is string && data.packageName.size() >= 5 && data.packageName.size() <= 120 &&
-             data.packageName.matches('^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+$') &&
+             data.packageName is string && data.packageName.size() >= 3 && data.packageName.size() <= 120 &&
              data.playStoreUrl is string && data.playStoreUrl.size() >= 25 && data.playStoreUrl.size() <= 300 &&
-             data.playStoreUrl.matches('^https://play\\.google\\.com/store/apps/details\\?id=[a-zA-Z0-9._\\-]+(&.*)?$') &&
-             data.description is string && data.description.size() >= 10 && data.description.size() <= 1000 &&
+             data.playStoreUrl.matches('^https://play\\.google\\.com/store/apps/.*$') &&
+             data.description is string && data.description.size() <= 1000 &&
              data.category in ['Games', 'Education', 'Tools', 'Productivity', 'Entertainment'] &&
-             data.testingInstructions is string && data.testingInstructions.size() >= 10 && data.testingInstructions.size() <= 1500 &&
+             data.testingInstructions is string && data.testingInstructions.size() <= 1500 &&
              isValidOptionalString(data, 'testingContact', 120) &&
-             isValidOptionalString(data, 'iconBase64', 150000) &&
-             data.status in ['DRAFT', 'PUBLISHED'] &&
-             data.volunteersCount is int && data.volunteersCount >= 0 && data.volunteersCount <= 10000 &&
-             data.testingActivityCount is int && data.testingActivityCount >= 0 && data.testingActivityCount <= 100000;
+             isValidOptionalString(data, 'iconBase64', 10000) &&
+             isValidOptionalString(data, 'iconUrl', 500) &&
+             (!('requiresTestLogin' in data) || data.requiresTestLogin is bool) &&
+             isValidOptionalString(data, 'testLoginEmail', 160) &&
+             isValidOptionalString(data, 'testLoginPassword', 120) &&
+             (!('playConsoleSetupCompleted' in data) || data.playConsoleSetupCompleted is bool) &&
+             (!('listingPlan' in data) || data.listingPlan in ['FREE', 'BASIC', 'PREMIUM']) &&
+             (!('targetTesters' in data) || (data.targetTesters is int && data.targetTesters >= 1 && data.targetTesters <= 100)) &&
+             (!('testedByUids' in data) || (data.testedByUids is list && data.testedByUids.size() <= 100)) &&
+             (!('listedAt' in data) || data.listedAt is timestamp) &&
+             (!('expiresAt' in data) || data.expiresAt is timestamp) &&
+              data.status in ['DRAFT', 'NOT_LISTED', 'LISTED', 'PUBLISHED'] &&
+              data.volunteersCount is int && data.volunteersCount >= 0 && data.volunteersCount <= 10000 &&
+              data.testingActivityCount is int && data.testingActivityCount >= 0 && data.testingActivityCount <= 100000 &&
+              (!('ownerVerifiedClean' in data) || data.ownerVerifiedClean is bool) &&
+              isValidOptionalString(data, 'warningBannerMessage', 300) &&
+              (!('warningIssuedAt' in data) || data.warningIssuedAt is timestamp);
+    }
+
+    function isValidInstallVerification(data) {
+      return data.appId is string && isValidId(data.appId) &&
+             data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 60 &&
+             data.packageName is string && data.packageName.size() >= 3 && data.packageName.size() <= 120 &&
+             data.appOwnerId is string && data.appOwnerId.size() >= 1 && data.appOwnerId.size() <= 128 &&
+             data.testerUid is string && data.testerUid.size() >= 1 && data.testerUid.size() <= 128 &&
+             isValidOptionalString(data, 'testerName', 60) &&
+             data.source in ['HOME', 'GROUP'] &&
+             isValidOptionalString(data, 'packId', 128) &&
+             data.step1Installed is bool &&
+             data.step2Active40s is bool &&
+             (!('step2Active30s' in data) || data.step2Active30s is bool) &&
+             data.step3ReviewConfirmed is bool &&
+             data.coinsAwarded is int && data.coinsAwarded in [0, 20] &&
+             data.status in ['PENDING', 'VERIFIED', 'UNINSTALLED_EARLY'] &&
+             (!('verifiedAt' in data) || data.verifiedAt is timestamp) &&
+             (!('windowEndsAt' in data) || data.windowEndsAt is timestamp) &&
+             (!('uninstalledDetectedAt' in data) || data.uninstalledDetectedAt is timestamp);
     }
 
     function isValidTestingPack(data) {
@@ -90,17 +133,19 @@ service cloud.firestore {
              data.appId is string && isValidId(data.appId) &&
              data.appName is string && data.appName.size() >= 2 && data.appName.size() <= 60 &&
              data.appCategory in ['Games', 'Education', 'Tools', 'Productivity', 'Entertainment'] &&
-             data.appPackageName is string && data.appPackageName.size() >= 5 && data.appPackageName.size() <= 120 &&
+             data.appPackageName is string && data.appPackageName.size() >= 3 && data.appPackageName.size() <= 120 &&
              data.playStoreUrl is string && data.playStoreUrl.size() >= 25 && data.playStoreUrl.size() <= 300 &&
-             data.testingInstructions is string && data.testingInstructions.size() >= 10 && data.testingInstructions.size() <= 1500 &&
+             data.testingInstructions is string && data.testingInstructions.size() <= 1500 &&
              data.title is string && data.title.size() >= 3 && data.title.size() <= 80 &&
-             data.targetTesters is int && data.targetTesters == 12 &&
-             data.joinedCount is int && data.joinedCount >= 0 && data.joinedCount <= 12 &&
-             data.durationDays is int && data.durationDays == 14 &&
+             data.targetTesters is int && data.targetTesters in [12, 15, 16] &&
+             data.joinedCount is int && data.joinedCount >= 0 && data.joinedCount <= data.targetTesters &&
+             data.durationDays is int && data.durationDays in [14, 15] &&
+             (!('entryCostSparks' in data) || (data.entryCostSparks is int && data.entryCostSparks >= 0 && data.entryCostSparks <= 500)) &&
              data.status in ['WAITING_FOR_MEMBERS', 'READY_TO_START', 'ACTIVE', 'COMPLETED', 'CANCELLED'] &&
-             data.memberUids is list && data.memberUids.size() <= 12 &&
+             data.memberUids is list && data.memberUids.size() <= data.targetTesters &&
              (data.memberUids.size() == 0 || data.memberUids[0] is string) &&
              data.totalCheckIns is int && data.totalCheckIns >= 0 && data.totalCheckIns <= 10000 &&
+             (!('testingStartsAt' in data) || data.testingStartsAt is timestamp) &&
              (!('startDate' in data) || data.startDate is timestamp) &&
              (!('endDate' in data) || data.endDate is timestamp);
     }
@@ -110,9 +155,16 @@ service cloud.firestore {
              data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
              data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 50 &&
              isValidOptionalString(data, 'avatarUrl', 500) &&
+             isValidOptionalString(data, 'appId', 128) &&
+             isValidOptionalString(data, 'appName', 60) &&
+             isValidOptionalString(data, 'developerName', 60) &&
+             isValidOptionalString(data, 'appIconBase64', 10000) &&
+             isValidOptionalString(data, 'appIconUrl', 500) &&
+             isValidOptionalString(data, 'playStoreUrl', 300) &&
+             (!('installedAppIds' in data) || (data.installedAppIds is list && data.installedAppIds.size() <= 32)) &&
              data.role in ['CREATOR', 'TESTER'] &&
-             data.status in ['ACTIVE', 'LEFT', 'INACTIVE'] &&
-             data.checkInsCompleted is int && data.checkInsCompleted >= 0 && data.checkInsCompleted <= 14 &&
+             data.status in ['ACTIVE', 'LEFT', 'INACTIVE', 'KICKED', 'REMOVED'] &&
+             data.checkInsCompleted is int && data.checkInsCompleted >= 0 && data.checkInsCompleted <= 15 &&
              data.agreementAccepted is bool && data.agreementAccepted == true;
     }
 
@@ -120,7 +172,7 @@ service cloud.firestore {
       return data.packId is string && isValidId(data.packId) &&
              data.appId is string && isValidId(data.appId) &&
              data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
-             data.dayNumber is int && data.dayNumber >= 1 && data.dayNumber <= 14 &&
+             data.dayNumber is int && data.dayNumber >= 1 && data.dayNumber <= 15 &&
              data.voluntaryParticipationConfirmed is bool && data.voluntaryParticipationConfirmed == true &&
              data.functionalityNotes is string && data.functionalityNotes.size() >= 3 && data.functionalityNotes.size() <= 600 &&
              data.usabilityFeedback is string && data.usabilityFeedback.size() >= 3 && data.usabilityFeedback.size() <= 600 &&
@@ -134,7 +186,7 @@ service cloud.firestore {
              data.appOwnerId is string && data.appOwnerId.size() >= 1 && data.appOwnerId.size() <= 128 &&
              data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
              data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 50 &&
-             data.dayNumber is int && data.dayNumber >= 1 && data.dayNumber <= 14 &&
+             data.dayNumber is int && data.dayNumber >= 1 && data.dayNumber <= 15 &&
              data.functionalityNotes is string && data.functionalityNotes.size() >= 3 && data.functionalityNotes.size() <= 600 &&
              data.usabilityFeedback is string && data.usabilityFeedback.size() >= 3 && data.usabilityFeedback.size() <= 600 &&
              isValidOptionalString(data, 'bugsEncountered', 600) &&
@@ -143,18 +195,19 @@ service cloud.firestore {
 
     function isValidNotification(data) {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
-             data.type in ['NEW_PACK', 'PACK_MEMBERSHIP', 'PACK_STARTING', 'DAILY_REMINDER', 'NEW_FEEDBACK', 'PACK_COMPLETED', 'SECURITY_UPDATE'] &&
+             data.type in ['NEW_PACK', 'PACK_MEMBERSHIP', 'PACK_STARTING', 'PACK_STARTED', 'DAILY_REMINDER', 'NEW_FEEDBACK', 'PACK_COMPLETED', 'SECURITY_UPDATE', 'SPARKS_EARNED', 'NEW_TESTER', 'UNINSTALL_WARNING', 'GROUP_KICK_VIOLATION'] &&
              data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
              data.body is string && data.body.size() >= 2 && data.body.size() <= 400 &&
              isValidOptionalString(data, 'relatedId', 128) &&
+             (!('sparksAmount' in data) || (data.sparksAmount is int && data.sparksAmount >= 0 && data.sparksAmount <= 500)) &&
              data.readFlag is bool;
     }
 
     function isValidSparksTx(data) {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
-             data.amount is int && data.amount >= 1 && data.amount <= 50 &&
-             data.type == 'EARN' &&
-             data.reason in ['DAILY_CHECKIN', 'CONSTRUCTIVE_FEEDBACK', 'PACK_COMPLETED', 'WELCOME_ACTIVITY'] &&
+             data.amount is int && data.amount >= -500 && data.amount <= 500 && data.amount != 0 &&
+             data.type in ['EARN', 'SPEND'] &&
+             data.reason in ['DAILY_CHECKIN', 'CONSTRUCTIVE_FEEDBACK', 'PACK_COMPLETED', 'WELCOME_ACTIVITY', 'EARLY_BIRD_BONUS', 'APP_INSTALL_TEST', 'GROUP_JOIN_FEE', 'QUICK_APP_LISTING', 'UNINSTALL_PENALTY', 'GROUP_COMPLETE_BONUS', 'DAILY_MISSED_PENALTY', 'LEFT_EARLY_PENALTY', 'GROUP_UNINSTALL_PENALTY'] &&
              data.description is string && data.description.size() >= 3 && data.description.size() <= 200 &&
              data.referenceId is string && isValidId(data.referenceId);
     }
@@ -171,7 +224,7 @@ service cloud.firestore {
     function isValidChatRoom(data) {
       return data.packId is string && isValidId(data.packId) &&
              data.title is string && data.title.size() >= 3 && data.title.size() <= 80 &&
-             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 12 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 16 &&
              (data.memberUids[0] is string) &&
              isValidOptionalString(data, 'lastMessageText', 300) &&
              (!('lastMessageAt' in data) || data.lastMessageAt is timestamp);
@@ -185,7 +238,7 @@ service cloud.firestore {
              data.text is string && data.text.size() >= 1 && data.text.size() <= 500 &&
              !(data.text.lower().matches('.*\\.(apk|exe|dex|jar|so|zip|bat|sh)$')) &&
              !(data.text.lower().matches('.*\\.(apk|exe|dex|jar|so|zip|bat|sh)[^a-z0-9].*')) &&
-             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 12 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 16 &&
              (data.memberUids[0] is string);
     }
 
@@ -207,6 +260,27 @@ service cloud.firestore {
 
     // --- COLLECTION RULES ---
 
+    // 0. Global App Stats (Early-Bird 500 user offer)
+    match /config/appStats {
+      allow get: if isSignedIn();
+      allow create: if isSignedIn() &&
+                       incoming().keys().hasAll(['totalUsers', 'totalListedApps', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['totalUsers', 'totalListedApps', 'updatedAt']) &&
+                       incoming().totalUsers is int && incoming().totalUsers in [0, 1] &&
+                       incoming().totalListedApps is int && incoming().totalListedApps in [0, 1] &&
+                       isValidServerTimestamp(incoming().updatedAt);
+      allow update: if isSignedIn() &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['totalUsers', 'totalListedApps', 'updatedAt']) &&
+                       incoming().totalUsers is int &&
+                       incoming().totalUsers >= existing().totalUsers &&
+                       incoming().totalUsers <= existing().totalUsers + 1 &&
+                       incoming().totalListedApps is int &&
+                       incoming().totalListedApps >= existing().totalListedApps &&
+                       incoming().totalListedApps <= existing().totalListedApps + 1 &&
+                       isValidServerTimestamp(incoming().updatedAt);
+      allow delete: if false;
+    }
+
     // 1. Users (Private Account + Public Subcollection)
     match /users/{userId} {
       allow get, list: if isOwner(userId);
@@ -215,8 +289,8 @@ service cloud.firestore {
                        isValidId(userId) &&
                        incoming().userId == userId &&
                        incoming().keys().hasAll(['userId', 'displayName', 'ageConfirmed18Plus', 'privacyConsentAccepted', 'sparksBalance', 'trustScore', 'trustLevel', 'packsJoinedCount', 'completedPacksCount', 'totalCheckInsCount', 'notificationsEnabled', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'avatarUrl', 'bio', 'ageConfirmed18Plus', 'privacyConsentAccepted', 'sparksBalance', 'trustScore', 'trustLevel', 'packsJoinedCount', 'completedPacksCount', 'totalCheckInsCount', 'fcmToken', 'notificationsEnabled', 'createdAt', 'updatedAt']) &&
-                       incoming().sparksBalance == 0 &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'avatarUrl', 'bio', 'ageConfirmed18Plus', 'privacyConsentAccepted', 'sparksBalance', 'trustScore', 'trustLevel', 'packsJoinedCount', 'completedPacksCount', 'totalCheckInsCount', 'fcmToken', 'notificationsEnabled', 'onboardingComplete', 'verifiedCleanDeveloper', 'uninstallWarningsCount', 'earlyUninstallWarningActive', 'warningMessage', 'warningDeadlineAt', 'createdAt', 'updatedAt']) &&
+                       (incoming().sparksBalance in [0, 50, 100, 300] || (isAdmin() && incoming().sparksBalance == 999999999)) &&
                        incoming().trustScore == 50 &&
                        incoming().trustLevel == 'NEWCOMER' &&
                        incoming().packsJoinedCount == 0 &&
@@ -234,8 +308,9 @@ service cloud.firestore {
                        incoming().ageConfirmed18Plus == existing().ageConfirmed18Plus &&
                        incoming().privacyConsentAccepted == existing().privacyConsentAccepted &&
                        isValidServerTimestamp(incoming().updatedAt) &&
-                       incoming().sparksBalance >= existing().sparksBalance &&
-                       incoming().sparksBalance <= existing().sparksBalance + 50 &&
+                       (isAdmin() ||
+                        (incoming().sparksBalance >= existing().sparksBalance - 220 &&
+                         incoming().sparksBalance <= existing().sparksBalance + 300)) &&
                        incoming().trustScore >= existing().trustScore - 10 &&
                        incoming().trustScore <= existing().trustScore + 15 &&
                        incoming().packsJoinedCount >= existing().packsJoinedCount - 1 &&
@@ -244,7 +319,7 @@ service cloud.firestore {
                        incoming().completedPacksCount <= existing().completedPacksCount + 1 &&
                        incoming().totalCheckInsCount >= existing().totalCheckInsCount &&
                        incoming().totalCheckInsCount <= existing().totalCheckInsCount + 1 &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'avatarUrl', 'bio', 'sparksBalance', 'trustScore', 'trustLevel', 'packsJoinedCount', 'completedPacksCount', 'totalCheckInsCount', 'fcmToken', 'notificationsEnabled', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'avatarUrl', 'bio', 'sparksBalance', 'trustScore', 'trustLevel', 'packsJoinedCount', 'completedPacksCount', 'totalCheckInsCount', 'fcmToken', 'notificationsEnabled', 'onboardingComplete', 'verifiedCleanDeveloper', 'uninstallWarningsCount', 'earlyUninstallWarningActive', 'warningMessage', 'warningDeadlineAt', 'updatedAt']);
 
       allow delete: if isOwner(userId);
 
@@ -255,7 +330,7 @@ service cloud.firestore {
                          docId == 'profile' &&
                          incoming().userId == userId &&
                          incoming().keys().hasAll(['userId', 'displayName', 'trustScore', 'trustLevel', 'packsJoinedCount', 'completedPacksCount', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['userId', 'displayName', 'avatarUrl', 'bio', 'trustScore', 'trustLevel', 'packsJoinedCount', 'completedPacksCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'displayName', 'avatarUrl', 'bio', 'trustScore', 'trustLevel', 'packsJoinedCount', 'completedPacksCount', 'verifiedCleanDeveloper', 'createdAt', 'updatedAt']) &&
                          incoming().trustScore == 50 &&
                          incoming().trustLevel == 'NEWCOMER' &&
                          isValidServerTimestamp(incoming().createdAt) &&
@@ -267,21 +342,21 @@ service cloud.firestore {
                          incoming().userId == existing().userId &&
                          incoming().createdAt == existing().createdAt &&
                          isValidServerTimestamp(incoming().updatedAt) &&
-                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarUrl', 'bio', 'trustScore', 'trustLevel', 'packsJoinedCount', 'completedPacksCount', 'updatedAt']);
+                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarUrl', 'bio', 'trustScore', 'trustLevel', 'packsJoinedCount', 'completedPacksCount', 'verifiedCleanDeveloper', 'updatedAt']);
         allow delete: if isOwner(userId);
       }
     }
 
     // 2. Apps
     match /apps/{appId} {
-      allow get: if isSignedIn() && isValidId(appId) && (resource == null || existing().status == 'PUBLISHED' || existing().ownerId == request.auth.uid);
-      allow list: if isSignedIn() && (resource.data.status == 'PUBLISHED' || resource.data.ownerId == request.auth.uid);
+      allow get: if isSignedIn() && isValidId(appId) && (resource == null || existing().status in ['LISTED', 'PUBLISHED'] || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && (resource.data.status in ['LISTED', 'PUBLISHED'] || resource.data.ownerId == request.auth.uid);
 
       allow create: if isSignedIn() &&
                        isValidId(appId) &&
                        incoming().ownerId == request.auth.uid &&
                        incoming().keys().hasAll(['ownerId', 'appName', 'developerName', 'packageName', 'playStoreUrl', 'description', 'category', 'testingInstructions', 'status', 'volunteersCount', 'testingActivityCount', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['ownerId', 'appName', 'developerName', 'packageName', 'playStoreUrl', 'description', 'category', 'testingInstructions', 'testingContact', 'iconBase64', 'status', 'volunteersCount', 'testingActivityCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerId', 'appName', 'developerName', 'packageName', 'playStoreUrl', 'description', 'category', 'testingInstructions', 'testingContact', 'iconBase64', 'iconUrl', 'requiresTestLogin', 'testLoginEmail', 'testLoginPassword', 'playConsoleSetupCompleted', 'listingPlan', 'targetTesters', 'testedByUids', 'listedAt', 'expiresAt', 'status', 'volunteersCount', 'testingActivityCount', 'ownerVerifiedClean', 'warningBannerMessage', 'warningIssuedAt', 'createdAt', 'updatedAt']) &&
                        incoming().volunteersCount == 0 &&
                        incoming().testingActivityCount == 0 &&
                        isValidServerTimestamp(incoming().createdAt) &&
@@ -296,16 +371,56 @@ service cloud.firestore {
                        isValidServerTimestamp(incoming().updatedAt) &&
                        (
                          (existing().ownerId == request.auth.uid &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['appName', 'developerName', 'packageName', 'playStoreUrl', 'description', 'category', 'testingInstructions', 'testingContact', 'iconBase64', 'status', 'updatedAt'])) ||
-                         (existing().status == 'PUBLISHED' &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['volunteersCount', 'testingActivityCount', 'updatedAt']) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['appName', 'developerName', 'packageName', 'playStoreUrl', 'description', 'category', 'testingInstructions', 'testingContact', 'iconBase64', 'iconUrl', 'requiresTestLogin', 'testLoginEmail', 'testLoginPassword', 'playConsoleSetupCompleted', 'listingPlan', 'targetTesters', 'listedAt', 'expiresAt', 'status', 'ownerVerifiedClean', 'warningBannerMessage', 'warningIssuedAt', 'updatedAt'])) ||
+                         ((existing().status in ['LISTED', 'PUBLISHED'] || request.auth.uid in existing().get('testedByUids', [])) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['volunteersCount', 'testingActivityCount', 'testedByUids', 'updatedAt']) &&
+                          incoming().volunteersCount >= 0 &&
                           incoming().volunteersCount >= existing().volunteersCount - 1 &&
                           incoming().volunteersCount <= existing().volunteersCount + 1 &&
                           incoming().testingActivityCount >= existing().testingActivityCount &&
-                          incoming().testingActivityCount <= existing().testingActivityCount + 1)
+                          incoming().testingActivityCount <= existing().testingActivityCount + 1 &&
+                          (!('testedByUids' in incoming()) ||
+                           incoming().testedByUids == existing().get('testedByUids', []) ||
+                           (!(request.auth.uid in existing().get('testedByUids', [])) &&
+                            request.auth.uid in incoming().testedByUids &&
+                            incoming().testedByUids.size() == existing().get('testedByUids', []).size() + 1 &&
+                            incoming().testedByUids.hasAll(existing().get('testedByUids', []))) ||
+                           (request.auth.uid in existing().get('testedByUids', []) &&
+                            !(request.auth.uid in incoming().testedByUids) &&
+                            incoming().testedByUids.size() == existing().get('testedByUids', []).size() - 1 &&
+                            existing().get('testedByUids', []).hasAll(incoming().testedByUids))))
                        );
 
       allow delete: if isSignedIn() && isValidId(appId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 2b. Install Verifications (keyed as {appId}_{testerUid})
+    match /installVerifications/{verificationId} {
+      allow get: if isSignedIn() && isValidId(verificationId) &&
+                    (resource == null || existing().testerUid == request.auth.uid || existing().appOwnerId == request.auth.uid);
+      allow list: if isSignedIn() &&
+                     (resource.data.testerUid == request.auth.uid || resource.data.appOwnerId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(verificationId) &&
+                       verificationId == (incoming().appId + '_' + request.auth.uid) &&
+                       incoming().testerUid == request.auth.uid &&
+                       incoming().keys().hasAll(['appId', 'appName', 'packageName', 'appOwnerId', 'testerUid', 'source', 'step1Installed', 'step2Active40s', 'step3ReviewConfirmed', 'coinsAwarded', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['appId', 'appName', 'packageName', 'appOwnerId', 'testerUid', 'testerName', 'source', 'packId', 'step1Installed', 'step2Active40s', 'step2Active30s', 'step3ReviewConfirmed', 'coinsAwarded', 'status', 'verifiedAt', 'windowEndsAt', 'uninstalledDetectedAt', 'createdAt', 'updatedAt']) &&
+                       isValidServerTimestamp(incoming().createdAt) &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       isValidInstallVerification(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(verificationId) &&
+                       existing().testerUid == request.auth.uid &&
+                       incoming().testerUid == existing().testerUid &&
+                       incoming().appId == existing().appId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       isValidInstallVerification(incoming());
+
+      allow delete: if isSignedIn() && isValidId(verificationId) && existing().testerUid == request.auth.uid;
     }
 
     // 3. Testing Packs
@@ -325,7 +440,7 @@ service cloud.firestore {
                        isValidId(packId) &&
                        incoming().creatorId == request.auth.uid &&
                        incoming().keys().hasAll(['creatorId', 'appId', 'appName', 'appCategory', 'appPackageName', 'playStoreUrl', 'testingInstructions', 'title', 'targetTesters', 'joinedCount', 'durationDays', 'status', 'memberUids', 'totalCheckIns', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['creatorId', 'appId', 'appName', 'appCategory', 'appPackageName', 'playStoreUrl', 'testingInstructions', 'title', 'targetTesters', 'joinedCount', 'durationDays', 'status', 'memberUids', 'totalCheckIns', 'startDate', 'endDate', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['creatorId', 'appId', 'appName', 'appCategory', 'appPackageName', 'playStoreUrl', 'testingInstructions', 'title', 'targetTesters', 'joinedCount', 'durationDays', 'entryCostSparks', 'status', 'memberUids', 'totalCheckIns', 'testingStartsAt', 'startDate', 'endDate', 'createdAt', 'updatedAt']) &&
                        incoming().joinedCount == 1 &&
                        incoming().memberUids.size() == 1 &&
                        incoming().memberUids[0] == request.auth.uid &&
@@ -356,9 +471,9 @@ service cloud.firestore {
                           incoming().joinedCount == existing().joinedCount + 1 &&
                           incoming().memberUids.size() == existing().memberUids.size() + 1 &&
                           incoming().memberUids.hasAll(existing().memberUids) &&
-                          ((incoming().joinedCount < 12 && incoming().status == 'WAITING_FOR_MEMBERS') ||
-                           (incoming().joinedCount == 12 && incoming().status == 'ACTIVE' && 'startDate' in incoming() && 'endDate' in incoming())) &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'joinedCount', 'status', 'startDate', 'endDate', 'updatedAt'])) ||
+                          ((incoming().joinedCount < existing().targetTesters && incoming().status == 'WAITING_FOR_MEMBERS') ||
+                           (incoming().joinedCount == existing().targetTesters && incoming().status == 'ACTIVE' && 'startDate' in incoming() && 'endDate' in incoming())) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'joinedCount', 'status', 'testingStartsAt', 'startDate', 'endDate', 'updatedAt'])) ||
 
                          // Action: Creator activates ready pack or member logs check-in / completes 14-day period
                          (request.auth.uid in existing().memberUids &&
@@ -368,9 +483,9 @@ service cloud.firestore {
                           incoming().totalCheckIns <= existing().totalCheckIns + 1 &&
                           incoming().diff(existing()).affectedKeys().hasOnly(['totalCheckIns', 'status', 'updatedAt'])) ||
 
-                         // Action: Member leaves waiting or active pack transparently
+                         // Action: Member leaves or is removed due to 15-day rule violation
                          (request.auth.uid in existing().memberUids &&
-                          request.auth.uid != existing().creatorId &&
+                          (request.auth.uid != existing().creatorId || existing().status == 'ACTIVE') &&
                           !(request.auth.uid in incoming().memberUids) &&
                           incoming().joinedCount == existing().joinedCount - 1 &&
                           incoming().memberUids.size() == existing().memberUids.size() - 1 &&
@@ -399,7 +514,7 @@ service cloud.firestore {
                        memberDocId == (incoming().packId + '_' + request.auth.uid) &&
                        incoming().userId == request.auth.uid &&
                        incoming().keys().hasAll(['packId', 'userId', 'displayName', 'role', 'status', 'checkInsCompleted', 'agreementAccepted', 'joinedAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['packId', 'userId', 'displayName', 'avatarUrl', 'role', 'status', 'checkInsCompleted', 'agreementAccepted', 'joinedAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['packId', 'userId', 'displayName', 'avatarUrl', 'appId', 'appName', 'developerName', 'appIconBase64', 'appIconUrl', 'playStoreUrl', 'installedAppIds', 'role', 'status', 'checkInsCompleted', 'agreementAccepted', 'joinedAt', 'updatedAt']) &&
                        incoming().checkInsCompleted == 0 &&
                        incoming().status == 'ACTIVE' &&
                        isValidServerTimestamp(incoming().joinedAt) &&
@@ -417,7 +532,7 @@ service cloud.firestore {
                        incoming().checkInsCompleted >= existing().checkInsCompleted &&
                        incoming().checkInsCompleted <= existing().checkInsCompleted + 1 &&
                        isValidServerTimestamp(incoming().updatedAt) &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'checkInsCompleted', 'displayName', 'avatarUrl', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'checkInsCompleted', 'installedAppIds', 'displayName', 'avatarUrl', 'updatedAt']);
 
       allow delete: if isSignedIn() && isValidId(memberDocId) && existing().userId == request.auth.uid;
     }
@@ -469,12 +584,12 @@ service cloud.firestore {
       allow create: if isSignedIn() &&
                        isValidId(notificationId) &&
                        incoming().keys().hasAll(['userId', 'type', 'title', 'body', 'readFlag', 'createdAt']) &&
-                       incoming().keys().hasOnly(['userId', 'type', 'title', 'body', 'relatedId', 'readFlag', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'type', 'title', 'body', 'relatedId', 'sparksAmount', 'readFlag', 'createdAt']) &&
                        incoming().readFlag == false &&
                        isValidServerTimestamp(incoming().createdAt) &&
                        isValidNotification(incoming()) &&
                        (incoming().userId == request.auth.uid ||
-                        (incoming().type in ['PACK_MEMBERSHIP', 'NEW_FEEDBACK', 'PACK_STARTING', 'PACK_COMPLETED'] &&
+                        (incoming().type in ['PACK_MEMBERSHIP', 'NEW_FEEDBACK', 'PACK_STARTING', 'PACK_STARTED', 'PACK_COMPLETED', 'NEW_TESTER', 'GROUP_KICK_VIOLATION'] &&
                          'relatedId' in incoming()));
 
       allow update: if isSignedIn() &&
@@ -604,6 +719,23 @@ service cloud.firestore {
 
       allow update: if false;
       allow delete: if isSignedIn() && isValidId(blockId) && existing().blockerId == request.auth.uid;
+    }
+
+    // 14. Review Hashes (On-Device OCR + SHA-256 Anti-Duplicate Ledger, Zero Image Storage)
+    match /reviewHashes/{hashId} {
+      allow get: if isSignedIn() && hashId.matches('^[a-f0-9]{64}$');
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       hashId.matches('^[a-f0-9]{64}$') &&
+                       incoming().keys().hasAll(['userId', 'appId', 'appName', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'appId', 'appName', 'createdAt']) &&
+                       incoming().userId == request.auth.uid &&
+                       isValidId(incoming().appId) &&
+                       incoming().appName is string && incoming().appName.size() >= 1 && incoming().appName.size() <= 60 &&
+                       isValidServerTimestamp(incoming().createdAt);
+
+      allow update, delete: if false;
     }
   }
 }
